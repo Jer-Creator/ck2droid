@@ -1,6 +1,9 @@
 package com.ck2droid.ui
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -375,17 +378,11 @@ class MainActivity : AppCompatActivity() {
             } catch (t: Throwable) {
                 result = "ERROR: ${t.javaClass.simpleName}: ${t.message}"
             }
-            sb.appendLine()
-            sb.append(result.take(4000))
             runOnUiThread {
                 binding.btnTestBox64.isEnabled = true
                 binding.btnTestBox64.text = "Tes box64 (hello x86_64)"
                 renderAbout()
-                androidx.appcompat.app.AlertDialog.Builder(this@MainActivity)
-                    .setTitle("Tes box64")
-                    .setMessage(sb.toString())
-                    .setPositiveButton("OK", null)
-                    .show()
+                showLogDialog("Tes box64", sb.toString(), result, "box64-test.log")
             }
         }.start()
     }
@@ -417,18 +414,36 @@ class MainActivity : AppCompatActivity() {
             } catch (t: Throwable) {
                 result = "ERROR: ${t.javaClass.simpleName}: ${t.message}"
             }
-            sb.appendLine()
-            sb.append(result.take(8000))
             runOnUiThread {
                 binding.btnTestCk2.isEnabled = true
                 binding.btnTestCk2.text = "Tes ck2 (rootfs glibc)"
-                androidx.appcompat.app.AlertDialog.Builder(this@MainActivity)
-                    .setTitle("Tes ck2 (glibc, tanpa layar)")
-                    .setMessage(sb.toString())
-                    .setPositiveButton("OK", null)
-                    .show()
+                showLogDialog("Tes ck2 (glibc, tanpa layar)", sb.toString(), result, "ck2-test.log")
             }
         }.start()
+    }
+
+    /**
+     * Tampilkan log tes dengan tombol "Salin" (seluruh log ke clipboard) —
+     * dialog hanya menampilkan awal+akhir log bila kepanjangan, tapi yang
+     * disalin selalu log penuh. Log lengkap juga ditulis ke filesDir/logs/<nama>.
+     */
+    private fun showLogDialog(title: String, header: String, body: String, fileName: String) {
+        val full = header + body
+        val logFile = File(File(filesDir, "logs").apply { mkdirs() }, fileName)
+        try { logFile.writeText(full) } catch (_: Exception) {}
+        val shown = if (body.length > 6000)
+            body.take(1500) + "\n… (${body.length - 4500} karakter dilewati — pakai Salin untuk log lengkap) …\n" + body.takeLast(3000)
+        else body
+        androidx.appcompat.app.AlertDialog.Builder(this@MainActivity)
+            .setTitle(title)
+            .setMessage(header + "\n" + shown + "\n\nLog lengkap: " + logFile.absolutePath)
+            .setPositiveButton("Salin") { _, _ ->
+                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("CK2Droid log", full))
+                toast("Log disalin (${full.length} karakter)")
+            }
+            .setNegativeButton("Tutup", null)
+            .show()
     }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()

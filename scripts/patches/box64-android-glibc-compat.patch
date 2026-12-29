@@ -1,0 +1,273 @@
+--- a/src/wrapped/wrappedlibc.c
++++ b/src/wrapped/wrappedlibc.c
+@@ -5056,4 +5056,165 @@
+     freeMy();       \
+     return;     // do not unload...
+ 
++/* ────────────────────────────────────────────────────────────────
++ *  Android/glibc compat: symbol glibc yang tidak ada di bionic
++ *
++ *  box64 di Android meng-symbol-kan libc.so.6 lewat dlopen(NULL)+dlsym,
++ *  jadi apa pun yang tidak diekspor bionic (mis. __errno_location,
++ *  __ctype_b_loc, dgettext, __strtof_l) gagal di-resolve saat relokasi
++ *  lib guest (glibc) — R_X86_64_JUMP_SLOT error lalu lib gagal dimuat.
++ *  Blok ini menyediakan implementasi "my_*" sendiri lewat GOM/GOWM di
++ *  wrappedlibc_private.h (#ifdef ANDROID).
++ * ──────────────────────────────────────────────────────────────── */
++#ifdef ANDROID
++#include <time.h>
++#include <wctype.h>
++#include <locale.h>
++
++static __thread int android_h_errno = 0;
++
++EXPORT void* my___errno_location(void) { return (void*)__errno(); }
++EXPORT void* my___h_errno_location(void) { return (void*)&android_h_errno; }
++
++// ── ctype tables (format glibc: indeks -128..255, pointer digeser +128)
++static unsigned short ck_ctype_b[384];
++static int32_t ck_ctype_tolower[384];
++static int32_t ck_ctype_toupper[384];
++static const unsigned short* ck_ctype_b_ptr = NULL;
++static const int32_t* ck_ctype_tolower_ptr = NULL;
++static const int32_t* ck_ctype_toupper_ptr = NULL;
++static int ck_ctype_ready = 0;
++
++static void ck_ctype_init(void)
++{
++    if (ck_ctype_ready)
++        return;
++    for (int c = 0; c < 384; ++c) {
++        int v = c - 128;
++        unsigned short m = 0;
++        int32_t lo = v, up = v;
++        if (v >= 0 && v < 256) {
++            unsigned char u = (unsigned char)v;
++            if (isupper(u))  m |= 0x0100;
++            if (islower(u))  m |= 0x0200;
++            if (isalpha(u))  m |= 0x0400;
++            if (isdigit(u))  m |= 0x0800;
++            if (isxdigit(u)) m |= 0x1000;
++            if (isspace(u))  m |= 0x2000;
++            if (isprint(u))  m |= 0x4000;
++            if (isgraph(u))  m |= 0x8000;
++            if (u == ' ' || u == '\t') m |= 0x0001;
++            if (iscntrl(u))  m |= 0x0002;
++            if (ispunct(u))  m |= 0x0004;
++            if (isalnum(u))  m |= 0x0008;
++            lo = (int32_t)tolower(u);
++            up = (int32_t)toupper(u);
++        }
++        ck_ctype_b[c] = m;
++        ck_ctype_tolower[c] = lo;
++        ck_ctype_toupper[c] = up;
++    }
++    ck_ctype_b_ptr = ck_ctype_b + 128;
++    ck_ctype_tolower_ptr = ck_ctype_tolower + 128;
++    ck_ctype_toupper_ptr = ck_ctype_toupper + 128;
++    ck_ctype_ready = 1;
++}
++
++EXPORT void* my___ctype_b_loc(void)       { ck_ctype_init(); return (void*)&ck_ctype_b_ptr; }
++EXPORT void* my___ctype_tolower_loc(void) { ck_ctype_init(); return (void*)&ck_ctype_tolower_ptr; }
++EXPORT void* my___ctype_toupper_loc(void) { ck_ctype_init(); return (void*)&ck_ctype_toupper_ptr; }
++
++// ── assert
++EXPORT void my___assert_fail(void* assertion, void* file, uint32_t line, void* function)
++{
++    fprintf(stderr, "ck2: %s:%u: %s: Assertion `%s' failed.\n",
++            file ? (char*)file : "?", (unsigned)line,
++            function ? (char*)function : "?", assertion ? (char*)assertion : "?");
++    fflush(stderr);
++    abort();
++}
++
++// ── gettext (Android tak punya NLS; msgid dikembalikan apa adanya)
++EXPORT void* my_dgettext(void* domain, void* msgid)            { (void)domain; return msgid; }
++EXPORT void* my_dcgettext(void* domain, void* msgid, int32_t cat) { (void)domain; (void)cat; return msgid; }
++EXPORT void* my___dcgettext(void* domain, void* msgid, int32_t cat) { (void)domain; (void)cat; return msgid; }
++EXPORT void* my_gettext(void* msgid)                            { return msgid; }
++EXPORT void* my_bindtextdomain(void* domain, void* dirname)     { (void)domain; return dirname; }
++EXPORT void* my_bind_textdomain_codeset(void* domain, void* codeset) { (void)domain; return codeset; }
++
++// ── locale: bionic punya locale_t tapi bukan varian glibc internal (__*_l)
++#define CK_FAKE_LOCALE ((void*)0x1)
++EXPORT void* my___newlocale(int32_t mask, void* locale, void* base) { (void)mask; (void)locale; (void)base; return CK_FAKE_LOCALE; }
++EXPORT void* my___duplocale(void* loc)  { (void)loc; return CK_FAKE_LOCALE; }
++EXPORT void  my___freelocale(void* loc) { (void)loc; }
++EXPORT void* my___uselocale(void* loc)  { (void)loc; return CK_FAKE_LOCALE; }
++EXPORT void* my___nl_langinfo_l(int32_t item, void* loc) { (void)loc; return nl_langinfo(item); }
++EXPORT float my___strtof_l(void* nptr, void* endptr, void* loc) { (void)loc; return strtof((const char*)nptr, (char**)endptr); }
++EXPORT double my___strtod_l(void* nptr, void* endptr, void* loc) { (void)loc; return strtod((const char*)nptr, (char**)endptr); }
++EXPORT int32_t my___strcoll_l(void* a, void* b, void* loc) { (void)loc; return strcmp((const char*)a, (const char*)b); }
++EXPORT uintptr_t my___strxfrm_l(void* dest, void* src, uintptr_t n, uintptr_t loc) { (void)loc; return (uintptr_t)strxfrm((char*)dest, (const char*)src, n); }
++EXPORT uintptr_t my___strftime_l(void* s, uintptr_t max, void* fmt, void* tm, uintptr_t loc) { (void)loc; return (uintptr_t)strftime((char*)s, max, (const char*)fmt, (const struct tm*)tm); }
++EXPORT uintptr_t my___wcsftime_l(void* s, uintptr_t max, void* fmt, void* tm, uintptr_t loc) { (void)loc; return (uintptr_t)wcsftime((wchar_t*)s, max, (const wchar_t*)fmt, (const struct tm*)tm); }
++EXPORT int32_t my___wcscoll_l(void* a, void* b, void* loc) { (void)loc; return wcscmp((const wchar_t*)a, (const wchar_t*)b); }
++EXPORT uintptr_t my___wcsxfrm_l(void* dest, void* src, uintptr_t n, uintptr_t loc) { (void)loc; return (uintptr_t)wcsxfrm((wchar_t*)dest, (const wchar_t*)src, n); }
++EXPORT uintptr_t my___wctype_l(void* prop, void* loc) { (void)loc; return (uintptr_t)wctype((const char*)prop); }
++EXPORT int32_t my___iswctype_l(uint32_t wc, uintptr_t desc, uintptr_t loc) { (void)loc; return iswctype((wint_t)wc, (wctype_t)desc); }
++EXPORT int32_t my___towupper_l(int32_t wc, void* loc) { (void)loc; return (int32_t)towupper((wint_t)wc); }
++EXPORT int32_t my___towlower_l(int32_t wc, void* loc) { (void)loc; return (int32_t)towlower((wint_t)wc); }
++
++// ── alias glibc-internal → fungsi bionic biasa
++EXPORT void* my___stpcpy(void* dest, void* src) { return stpcpy((char*)dest, (const char*)src); }
++EXPORT int32_t my___strcasecmp(void* a, void* b) { return strcasecmp((const char*)a, (const char*)b); }
++EXPORT void* my___strndup(void* s, uintptr_t n) { return strndup((const char*)s, n); }
++EXPORT void* my___strtok_r(void* s, void* delim, void* save) { return strtok_r((char*)s, (const char*)delim, (char**)save); }
++EXPORT uint64_t my___strtoull_internal(void* nptr, void* endptr, int32_t base, int32_t group) { (void)group; return (uint64_t)strtoull((const char*)nptr, (char**)endptr, base); }
++EXPORT void* my___mempcpy(void* dest, void* src, uintptr_t n) { return (void*)((char*)memcpy(dest, src, n) + n); }
++EXPORT void* my___gmtime_r(void* t, void* out) { return (void*)gmtime_r((const time_t*)t, (struct tm*)out); }
++EXPORT int32_t my___getpagesize(void) { return (int32_t)sysconf(_SC_PAGESIZE); }
++EXPORT int32_t my___getpid(void) { return (int32_t)getpid(); }
++EXPORT intptr_t my___getdelim(void* lineptr, void* n, int32_t delim, void* stream) { return (intptr_t)getdelim((char**)lineptr, (size_t*)n, delim, (FILE*)stream); }
++EXPORT int32_t my___uflow(void* stream) { return fgetc((FILE*)stream); }
++EXPORT void* my___rawmemchr(void* s, int32_t c) { return memchr(s, c, (size_t)-1); }
++EXPORT void* my_rawmemchr(void* s, int32_t c) { return memchr(s, c, (size_t)-1); }
++EXPORT int32_t my___poll(void* fds, uintptr_t nfds, int32_t timeout) { return poll((struct pollfd*)fds, nfds, timeout); }
++EXPORT int32_t my___open64_2(void* file, int32_t oflag) { return open64((const char*)file, oflag | O_CLOEXEC); }
++EXPORT int32_t my___openat64_2(int32_t fd, void* file, int32_t oflag) { return openat64(fd, (const char*)file, oflag | O_CLOEXEC); }
++EXPORT void my___explicit_bzero_chk(void* ptr, uintptr_t len, uintptr_t osize) { (void)osize; memset(ptr, 0, len); __asm__ __volatile__("" :: "r"(ptr) : "memory"); }
++EXPORT void my_explicit_bzero(void* ptr, uintptr_t len) { memset(ptr, 0, len); __asm__ __volatile__("" :: "r"(ptr) : "memory"); }
++EXPORT uintptr_t my___fdelt_chk(intptr_t d) { return (uintptr_t)((unsigned long)d / (8 * sizeof(unsigned long))); }
++EXPORT void* my_secure_getenv(void* name) { return getenv((const char*)name); }
++EXPORT void* my_get_current_dir_name(void) { return getcwd(NULL, 0); }
++EXPORT intptr_t my_gethostid(void) { return 0; }
++EXPORT int32_t my___sched_get_priority_max(int32_t policy) { return sched_get_priority_max(policy); }
++EXPORT int32_t my___sched_get_priority_min(int32_t policy) { return sched_get_priority_min(policy); }
++EXPORT int32_t my___sched_getparam(int32_t pid, void* param) { return sched_getparam(pid, (struct sched_param*)param); }
++EXPORT int32_t my_sigisemptyset(void* set)
++{
++    // glibc sigset_t = 1024 bit (16 x 64-bit word) di ABI guest
++    const unsigned long* p = (const unsigned long*)set;
++    for (int i = 0; i < 16; ++i)
++        if (p[i])
++            return 0;
++    return 1;
++}
++
++// ── mntent / utmp / misc: bionic tak punya, stub aman
++EXPORT void* my___getmntent_r(void* stream, void* mnt, void* buf, int32_t bufsz) { (void)stream; (void)mnt; (void)buf; (void)bufsz; return NULL; }
++EXPORT void* my___setmntent(void* filename, void* type) { (void)filename; (void)type; return NULL; }
++EXPORT int32_t my___endmntent(void* stream) { (void)stream; return 1; }
++EXPORT int32_t my_getutline_r(void* line, void* buf, void* result) { (void)line; (void)buf; if (result) *(void**)result = NULL; return -1; }
++EXPORT void my_updwtmp(void* file, void* ut) { (void)file; (void)ut; }
++EXPORT int32_t my_initstate_r(uint32_t seed, void* statebuf, uintptr_t statelen, void* buf) { (void)seed; (void)statebuf; (void)statelen; (void)buf; return -1; }
++EXPORT int32_t my_random_r(void* buf, void* result) { (void)buf; if (result) *(int32_t*)result = 0; return -1; }
++EXPORT int32_t my_innetgr(void* netgroup, void* host, void* user, void* domain) { (void)netgroup; (void)host; (void)user; (void)domain; return 0; }
++EXPORT uintptr_t my_parse_printf_format(void* fmt, uintptr_t n, void* argtypes) { (void)fmt; (void)n; (void)argtypes; return 0; }
++EXPORT int32_t my_versionsort(void* a, void* b)
++{
++    const char* na = (*(const struct dirent* const*)a)->d_name;
++    const char* nb = (*(const struct dirent* const*)b)->d_name;
++    return strcmp(na, nb);
++}
++
++#endif // ANDROID
++
+ #include "wrappedlib_init.h"
+--- a/src/wrapped/wrappedlibc_private.h
++++ b/src/wrapped/wrappedlibc_private.h
+@@ -3183,3 +3183,72 @@
+ // __ynf_finite
+ // __yn_finite
+ GOD(ynl, DFiD, yn)
++
++
++// ── Android: glibc-compat symbols yang tidak disediakan bionic (lihat wrappedlibc.c) ──
++#ifdef ANDROID
++GOM(__ctype_b_loc, pFv)
++GOM(__ctype_tolower_loc, pFv)
++GOM(__ctype_toupper_loc, pFv)
++GOM(__dcgettext, pFppi)
++GOM(__duplocale, pFp)
++GOM(__endmntent, iFp)
++GOM(__errno_location, pFv)
++GOM(__explicit_bzero_chk, vFpLL)
++GOM(__fdelt_chk, LFL)
++GOM(__freelocale, vFp)
++GOM(__getdelim, lFppiS)
++GOM(__getmntent_r, pFpppi)
++GOM(__getpagesize, iFv)
++GOM(__getpid, iFv)
++GOM(__gmtime_r, pFpp)
++GOM(__h_errno_location, pFv)
++GOM(__iswctype_l, iFuLL)
++GOM(__mempcpy, pFppL)
++GOM(__newlocale, pFipp)
++GOM(__nl_langinfo_l, pFip)
++GOM(__open64_2, iFpO)
++GOM(__openat64_2, iFipO)
++GOM(__poll, iFpLi)
++GOM(__rawmemchr, pFpi)
++GOM(__sched_get_priority_max, iFi)
++GOM(__sched_get_priority_min, iFi)
++GOM(__sched_getparam, iFip)
++GOM(__setmntent, pFpp)
++GOM(__stpcpy, pFpp)
++GOM(__strcasecmp, iFpp)
++GOM(__strcoll_l, iFppp)
++GOM(__strftime_l, LFpLppL)
++GOM(__strndup, pFpL)
++GOM(__strtod_l, dFppp)
++GOM(__strtof_l, fFppp)
++GOM(__strtok_r, pFppp)
++GOM(__strtoull_internal, UFppii)
++GOM(__strxfrm_l, LFppLL)
++GOM(__towlower_l, iFip)
++GOM(__towupper_l, iFip)
++GOM(__uflow, iFS)
++GOM(__uselocale, pFp)
++GOM(__wcscoll_l, iFppp)
++GOM(__wcsftime_l, LFpLppp)
++GOM(__wcsxfrm_l, LFppLL)
++GOM(__wctype_l, LFpp)
++GOM(bind_textdomain_codeset, pFpp)
++GOM(bindtextdomain, pFpp)
++GOM(dcgettext, pFppi)
++GOM(dgettext, pFpp)
++GOM(explicit_bzero, vFpL)
++GOM(get_current_dir_name, pFv)
++GOM(gethostid, lFv)
++GOM(gettext, pFp)
++GOM(getutline_r, iFppp)
++GOM(initstate_r, iFupLp)
++GOM(innetgr, iFpppp)
++GOM(parse_printf_format, LFpLp)
++GOM(random_r, iFpp)
++GOM(rawmemchr, pFpi)
++GOM(secure_getenv, pFp)
++GOM(sigisemptyset, iFp)
++GOM(updwtmp, vFpp)
++GOM(versionsort, iFpp)
++#endif // ANDROID
+--- a/src/wrapped/wrappedlibpthread.c
++++ b/src/wrapped/wrappedlibpthread.c
+@@ -77,4 +77,13 @@
+ extern int __pthread_setspecific(size_t, void*);
+ #endif
+ 
++
++#ifdef ANDROID
++// bionic tidak punya pthread_cancel/setcancelstate/setcanceltype/testcancel
++EXPORT int32_t my_pthread_cancel(uintptr_t thread) { (void)thread; return 0; }
++EXPORT int32_t my_pthread_setcancelstate(int32_t state, void* oldstate) { (void)state; if (oldstate) *(int32_t*)oldstate = 0; return 0; }
++EXPORT int32_t my_pthread_setcanceltype(int32_t type, void* oldtype) { (void)type; if (oldtype) *(int32_t*)oldtype = 0; return 0; }
++EXPORT void my_pthread_testcancel(void) {}
++#endif // ANDROID
++
+ #include "wrappedlib_init.h"
+--- a/src/wrapped/wrappedlibpthread_private.h
++++ b/src/wrapped/wrappedlibpthread_private.h
+@@ -288,3 +288,11 @@
+ //GO(__sigaction, 
+ //GO(system, 
+ //GO(__vfork, 
++
++// ── Android: bionic tak punya pthread cancel API ──
++#ifdef ANDROID
++GOM(pthread_cancel, iFL)
++GOM(pthread_setcancelstate, iFip)
++GOM(pthread_setcanceltype, iFip)
++GOM(pthread_testcancel, vFv)
++#endif // ANDROID

@@ -43,6 +43,18 @@ if [ -f "$THREADS_C" ] && grep -q '^#ifndef TERMUX$' "$THREADS_C"; then
   sed -i 's/^#ifndef TERMUX$/#if !defined(TERMUX) \&\& !defined(ANDROID)/' "$THREADS_C"
 fi
 
+# ── Patch: glibc-compat shims untuk bionic. box64 di Android me-resolve libc.so.6
+#    lewat dlsym ke bionic, padahal lib guest (libuuid, libstdc++, libX11, ...)
+#    minta simbol glibc yang tidak diekspor bionic (__errno_location, __ctype_b_loc,
+#    dgettext, __strtof_l, __assert_fail, ...) → R_X86_64_JUMP_SLOT gagal,
+#    lib tidak bisa dimuat. Patch ini menambah implementasi my_* + entri GOM/GOWM.
+GLIBC_PATCH="scripts/patches/box64-android-glibc-compat.patch"
+if [ -f "$GLIBC_PATCH" ] && ! grep -q 'Android: glibc-compat symbols' "$SRC/src/wrapped/wrappedlibc_private.h"; then
+  echo "==> Patch box64 (glibc-compat shims untuk bionic)"
+  git -C "$SRC" apply --whitespace=nowarn "$(pwd)/$GLIBC_PATCH" 2>/dev/null \
+    || patch -p1 -d "$SRC" -i "$(pwd)/$GLIBC_PATCH"
+fi
+
 echo "==> Konfigurasi CMake untuk Android arm64…"
 cmake -S "$SRC" -B "$BUILD" \
   -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" \

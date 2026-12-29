@@ -1,6 +1,6 @@
 --- a/src/wrapped/wrappedlibc.c
 +++ b/src/wrapped/wrappedlibc.c
-@@ -5056,4 +5056,281 @@
+@@ -5056,4 +5056,317 @@
      freeMy();       \
      return;     // do not unload...
  
@@ -95,11 +95,39 @@
 +EXPORT void* my_bind_textdomain_codeset(void* domain, void* codeset) { (void)domain; return codeset; }
 +
 +// ── locale: bionic punya locale_t tapi bukan varian glibc internal (__*_l)
-+#define CK_FAKE_LOCALE ((void*)0x1)
-+EXPORT void* my___newlocale(int32_t mask, void* locale, void* base) { (void)mask; (void)locale; (void)base; return CK_FAKE_LOCALE; }
-+EXPORT void* my___duplocale(void* loc)  { (void)loc; return CK_FAKE_LOCALE; }
++// PENTING: libstdc++ membaca langsung __ctype_b/__ctype_tolower/__ctype_toupper
++// dari struct locale glibc (offset 0x68/0x70/0x78), jadi locale palsu harus
++// berupa __locale_struct glibc yang valid — bukan pointer sentinel (0x1 dulu
++// bikin SIGSEGV di std::ctype<char>::ctype saat [locale+0x78] dibaca).
++static struct {
++    void* locales[13];
++    const unsigned short* ctype_b;
++    const int32_t* ctype_tolower;
++    const int32_t* ctype_toupper;
++    const char* names[13];
++} ck_locale;
++static char ck_locale_blob[256];
++static int ck_locale_ready = 0;
++
++static void* ck_locale_get(void)
++{
++    if (!ck_locale_ready) {
++        ck_ctype_init();
++        for (int i = 0; i < 13; ++i) {
++            ck_locale.locales[i] = ck_locale_blob;
++            ck_locale.names[i] = "C";
++        }
++        ck_locale.ctype_b = ck_ctype_b_ptr;
++        ck_locale.ctype_tolower = ck_ctype_tolower_ptr;
++        ck_locale.ctype_toupper = ck_ctype_toupper_ptr;
++        ck_locale_ready = 1;
++    }
++    return (void*)&ck_locale;
++}
++EXPORT void* my___newlocale(int32_t mask, void* locale, void* base) { (void)mask; (void)locale; (void)base; return ck_locale_get(); }
++EXPORT void* my___duplocale(void* loc)  { (void)loc; return ck_locale_get(); }
 +EXPORT void  my___freelocale(void* loc) { (void)loc; }
-+EXPORT void* my___uselocale(void* loc)  { (void)loc; return CK_FAKE_LOCALE; }
++EXPORT void* my___uselocale(void* loc)  { (void)loc; return ck_locale_get(); }
 +EXPORT void* my___nl_langinfo_l(int32_t item, void* loc) { (void)loc; return nl_langinfo(item); }
 +EXPORT float my___strtof_l(void* nptr, void* endptr, void* loc) { (void)loc; return strtof((const char*)nptr, (char**)endptr); }
 +EXPORT double my___strtod_l(void* nptr, void* endptr, void* loc) { (void)loc; return strtod((const char*)nptr, (char**)endptr); }
@@ -279,7 +307,15 @@
 +EXPORT void* my___rpc_thread_svc_pollfd(void) { return NULL; }
 +EXPORT void* my___rpc_thread_svc_max_pollfd(void) { return NULL; }
 +
++// ── gelombang 3 (log ci-24: ck2 jalan sampai deferred init libpops_api)
++// __strdup & _IO_getc: simbol internal glibc yang dipakai ck2 langsung
++EXPORT void* my___strdup(void* s) { return (void*)strdup((const char*)s); }
++EXPORT int32_t my__IO_getc(void* stream) { return fgetc((FILE*)stream); }
++// mq_* (librt, dipakai libsystemd/libpulse): tak ada di bionic
++EXPORT int32_t my_mq_getattr(int32_t mqdes, void* attr) { (void)mqdes; (void)attr; errno = ENOSYS; return -1; }
++
 +#endif // ANDROID
++
 +
  #include "wrappedlib_init.h"
 --- a/src/wrapped/wrappedlibc_private.h
@@ -603,7 +639,19 @@
  GO(inotify_add_watch, iFipu)
  GO(inotify_init, iFv)
  GO(inotify_init1, iFO)
-@@ -1081,7 +1193,11 @@
+@@ -909,7 +1021,11 @@
+ //GO(_IO_ftrylockfile, 
+ GO(_IO_funlockfile, vFS)
+ //GO(_IO_fwrite, 
++#ifdef ANDROID
++GOM(_IO_getc, iFS)
++#else
+ GO(_IO_getc, iFS)
++#endif
+ //GO(_IO_getline, 
+ GO(_IO_getline_info, LFSpLiip)
+ //GO(_IO_gets, 
+@@ -1081,7 +1197,11 @@
  GOW(iswcntrl_l, iFup)
  //GO(__iswctype, 
  GOW(iswctype, iFuL)
@@ -615,7 +663,7 @@
  GOW(iswctype_l, iFuLp)
  GOW(iswdigit, iFu)
  //GO(__iswdigit_l, 
-@@ -1132,7 +1248,7 @@
+@@ -1132,7 +1252,7 @@
  #ifdef STATICBUILD
  //GO(key_gendes, iFp)
  #else
@@ -624,7 +672,7 @@
  #endif
  //DATAB(__key_gendes_LOCAL, 
  //GO(key_get_conv, "iFp!")
-@@ -1141,7 +1257,7 @@
+@@ -1141,7 +1261,7 @@
  //GO(key_setnet, 
  //GO(key_setsecret, 
  #else
@@ -633,7 +681,7 @@
  //GO(key_setnet, 
  GO(key_setsecret, iFp)
  #endif
-@@ -1300,7 +1416,11 @@
+@@ -1300,7 +1420,11 @@
  GO(memmem, pFpLpL)
  GO(memmove, pFppL)
  GO(__memmove_chk, pFppLL)
@@ -645,7 +693,7 @@
  GO(mempcpy, pFppL)
  GO(__mempcpy_chk, pFppLL)
  GO(memrchr, pFpiL)
-@@ -1375,7 +1495,11 @@
+@@ -1375,7 +1499,11 @@
  //GO(__munmap, 
  GOWM(munmap, iFEpL)
  GO(muntrace, vFv)
@@ -657,7 +705,7 @@
  GO(__nanosleep, iFpp)
  GOW(nanosleep, iFpp)
  //GO(__nanosleep_nocancel, 
-@@ -1387,7 +1511,11 @@
+@@ -1387,7 +1515,11 @@
  GO(netname2host, iFppi)
  GO(netname2user, iFppppp)
  #endif
@@ -669,7 +717,7 @@
  GOW(newlocale, pFipp)
  //GO(nfsservctl, 
  GOM(nftw, iFEppii)
-@@ -1396,7 +1524,11 @@
+@@ -1396,7 +1528,11 @@
  GO(nice, iFi)
  //DATAB(_nl_domain_bindings, 
  GO(nl_langinfo, pFi)
@@ -681,7 +729,7 @@
  GOW(nl_langinfo_l, pFip)
  DATAB(_nl_msg_cat_cntr, 4)
  GO(nrand48, lFp)
-@@ -1447,12 +1579,20 @@
+@@ -1447,12 +1583,20 @@
  GO(__open_2, iFpO)
  //GOW(__open64, 
  GOWM(open64, iFEpON)
@@ -702,7 +750,7 @@
  GO(open_by_handle_at, iFipi)
  GOW(open_tree, iFipu)
  //GO(__open_catalog, 
-@@ -1466,7 +1606,11 @@
+@@ -1466,7 +1610,11 @@
  DATA(optind, 4)
  DATA(optopt, 4)
  GO(__overflow, iFSi)
@@ -714,7 +762,7 @@
  #ifdef STATICBUILD
  //GO(passwd2des, 
  #else
-@@ -1503,7 +1647,11 @@
+@@ -1503,7 +1651,11 @@
  GO(pmap_set, iFLLii)
  GO(pmap_unset, iFLL)
  #endif
@@ -726,7 +774,7 @@
  GO(poll, iFpLi)
  GO(__poll_chk, iFpuiL)
  GO(popen, SFpp)
-@@ -1627,10 +1775,22 @@
+@@ -1627,10 +1779,22 @@
  GO(raise, iFi)
  GO(rand, iFv)
  GOW(random, lFv)
@@ -749,7 +797,7 @@
  GO(rcmd, iFpWpppp)
  GO(rcmd_af, iFpWppppW)
  //DATAB(__rcmd_errstr, 
-@@ -1690,7 +1850,11 @@
+@@ -1690,7 +1854,11 @@
  GOW(re_set_registers, vFppupp)
  GOW(re_set_syntax, LFL)
  //DATAB(_res_hconf, 
@@ -761,7 +809,7 @@
  GO(__res_init, iFv)
  GO(__res_nclose, vFp)
  GO(__res_ninit, iFp)
-@@ -1727,8 +1891,8 @@
+@@ -1727,8 +1895,8 @@
  GO(_rpc_dtablesize, iFv)
  //GO(__rpc_thread_createerr, "!Fv")
  //GO(__rpc_thread_svc_fdset, "!Fv")
@@ -772,7 +820,7 @@
  #endif
  GO(rpmatch, iFp)
  GO(rresvport, iFp)
-@@ -1753,11 +1917,23 @@
+@@ -1753,11 +1921,23 @@
  GO(__sched_cpufree, vFp)
  GOM(sched_getaffinity, iFEiLp)
  GOM(sched_getcpu, iFEv)
@@ -796,7 +844,7 @@
  GOW(sched_get_priority_min, iFi)
  //GO(__sched_getscheduler, iFi)
  GOW(sched_getscheduler, iFi)
-@@ -1769,7 +1945,11 @@
+@@ -1769,7 +1949,11 @@
  GO(__sched_yield, iFv)
  GOW(sched_yield, iFv)
  GO2(__secure_getenv, pFp, getenv)   // not always present
@@ -808,7 +856,7 @@
  GO(seed48, pFp)
  GOW(seed48_r, iFpp)
  GO(seekdir, vFpl)
-@@ -1783,7 +1963,11 @@
+@@ -1783,7 +1967,11 @@
  GO(send, lFipLi)
  GO(sendfile, lFiipL)
  GOW(sendfile64, lFiipL)
@@ -820,7 +868,7 @@
  GOW(sendmmsg, iFipui)
  GO(sendmsg, lFipi)
  GOW(sendto, lFipLipu)
-@@ -1813,7 +1997,11 @@
+@@ -1813,7 +2001,11 @@
  GO(setlocale, pFip)
  GO(setlogin, iFp)
  GO(setlogmask, iFi)
@@ -832,7 +880,7 @@
  GOW(setmntent, SFpp)
  GO(setnetent, vFi)
  GO(setnetgrent, iFp)
-@@ -1880,7 +2068,11 @@
+@@ -1880,7 +2072,11 @@
  GO(sighold, iFi)
  GO(sigignore, iFi)
  GO(siginterrupt, iFii)
@@ -844,7 +892,7 @@
  //GO(__sigismember, 
  GO(sigismember, iFpi)
  GOM(siglongjmp, vFEpi)
-@@ -1952,14 +2144,22 @@
+@@ -1952,14 +2148,22 @@
  DATA(stdout, 8)
  //GOW(step, 
  GOM(stime, iFEp)
@@ -867,7 +915,7 @@
  GO(strcasecmp, iFpp)
  //GO(__strcasecmp_l, 
  GO(strcasecmp_l, iFppp)
-@@ -1971,7 +2171,11 @@
+@@ -1971,7 +2175,11 @@
  GO(strchrnul, pFpi)
  GO(strcmp, iFpp)
  GO(strcoll, iFpp)
@@ -879,7 +927,19 @@
  GOW(strcoll_l, iFppp)
  GO(strcpy, pFpp)
  GO(__strcpy_chk, pFppL)
-@@ -2006,7 +2210,11 @@
+@@ -1980,7 +2188,11 @@
+ //GO(__strcspn_c1, 
+ //GO(__strcspn_c2, 
+ //GO(__strcspn_c3, 
++#ifdef ANDROID
++GOM(__strdup, pFp)
++#else
+ GO(__strdup, pFp)
++#endif
+ GOW(strdup, pFp)
+ GO(strerror, pFi)
+ GOW(strerrorname_np, pFi)
+@@ -2006,7 +2218,11 @@
  GOD(strfroml, iFpLpD, strfromd)
  GO(strfry, pFp)
  GO(strftime, LFpLpp)
@@ -891,7 +951,7 @@
  GOW(strftime_l, LFpLppp)
  GO(strlen, LFp)
  GO(__strlcpy_chk, LFppLL)
-@@ -2018,7 +2226,11 @@
+@@ -2018,7 +2234,11 @@
  GO(strncmp, iFppL)
  GO(strncpy, pFppL)
  GO(__strncpy_chk, pFppLL)
@@ -903,7 +963,7 @@
  GO(strndup, pFpL)
  GO(strnlen, LFpL)
  GO(strpbrk, pFpp)
-@@ -2040,7 +2252,11 @@
+@@ -2040,7 +2260,11 @@
  GO(strstr, pFpp)
  GO(strtod, dFpp)
  GO(__strtod_internal, dFppi)
@@ -915,7 +975,7 @@
  GOW(strtod_l, dFppp)
  //GO(__strtod_nan, 
  GO(strtof, fFpp)
-@@ -2057,7 +2273,11 @@
+@@ -2057,7 +2281,11 @@
  GOWD(strtof64x, DFpp, strtof32x)
  GOWD(strtof64x_l, DFppp, strtof32x_l)
  GO(__strtof_internal, fFppi)
@@ -927,7 +987,7 @@
  GOW(strtof_l, fFppp)
  //GO(__strtof_nan, 
  GO(strtoimax, IFppi)
-@@ -2069,7 +2289,11 @@
+@@ -2069,7 +2297,11 @@
  GO2(__isoc23_wcstoul, LFppi, wcstoul)
  GO2(__isoc23_wcstoull, UFppi, wcstoull)
  GO(strtok, pFpp)
@@ -939,7 +999,7 @@
  GOW(strtok_r, pFppp)
  //GO(__strtok_r_1c, 
  GO(strtol, lFppi)
-@@ -2091,7 +2315,11 @@
+@@ -2091,7 +2323,11 @@
  //GO(__strtoul_l, 
  GO(strtoul_l, LFppip)
  GOW(strtoull, UFppi)
@@ -951,7 +1011,7 @@
  GOW(__strtoull_l, UFppip)
  GOW(strtoull_l, UFppip)
  GO(strtoumax, UFppi)
-@@ -2100,7 +2328,11 @@
+@@ -2100,7 +2336,11 @@
  //GO(__strverscmp, 
  GOW(strverscmp, iFpp)
  GO(strxfrm, LFppL)
@@ -963,7 +1023,7 @@
  GO(strxfrm_l, LFppLp)
  //GO(stty, 
  #ifdef STATICBUILD
-@@ -2146,7 +2378,7 @@
+@@ -2146,7 +2386,7 @@
  //DATAB(svc_fdset, 128)
  GO(svc_getreq, vFi)
  GO(svc_getreq_common, vFi)
@@ -972,7 +1032,7 @@
  GO(svc_getreqset, vFp)
  //DATAB(svc_max_pollfd, 4)
  //DATAB(svc_pollfd, 8)
-@@ -2217,7 +2449,11 @@
+@@ -2217,7 +2457,11 @@
  GO(tee, lFiiLu)
  GO(telldir, lFp)
  GO(tempnam, pFpp)
@@ -984,7 +1044,7 @@
  //GO(__tfind, 
  GOWM(tfind, pFEppp)
  GOW(tgkill, iFiii)
-@@ -2273,10 +2509,18 @@
+@@ -2273,10 +2517,18 @@
  //GO(__towctrans_l, 
  GOW(towctrans_l, uFupp)
  GOW(towlower, uFu)
@@ -1003,7 +1063,7 @@
  GOW(towupper_l, uFup)
  //GO(tr_break, 
  GO(truncate, iFpl)
-@@ -2294,7 +2538,11 @@
+@@ -2294,7 +2546,11 @@
  DATAV(tzname, 16)
  GOW(tzset, vFv)
  GO(ualarm, uFuu)
@@ -1015,7 +1075,7 @@
  GOW(ulckpwdf, iFv)
  #ifdef STATICBUILD
  //GOW(ulimit, lFiV)
-@@ -2313,10 +2561,18 @@
+@@ -2313,10 +2569,18 @@
  GO(unlockpt, iFi)
  GOW(unsetenv, iFp)
  GO(unshare, iFi)
@@ -1034,7 +1094,7 @@
  GOW(uselocale, pFp)
  #ifdef STATICBUILD
  //GO(user2netname, 
-@@ -2337,7 +2593,11 @@
+@@ -2337,7 +2601,11 @@
  GOM(__vdprintf_chk, iFEiipA)
  GOM(verr, vFEipA)
  GOM(verrx, vFEipA)
@@ -1046,7 +1106,7 @@
  GOW(versionsort64, iFpp)
  //GO(__vfork, 
  GOWM(vfork, iFEv)
-@@ -2396,14 +2656,22 @@
+@@ -2396,14 +2664,22 @@
  GO(wcschrnul, pFpi)
  GO(wcscmp, iFpp)
  GOW(wcscoll, iFpp)
@@ -1069,7 +1129,7 @@
  GO(wcsftime_l, LFpLppp)
  GO(wcslen, LFp)
  GO(wcsncasecmp, iFppL)
-@@ -2482,7 +2750,11 @@
+@@ -2482,7 +2758,11 @@
  GOW(wcswcs, pFpp)
  GO(wcswidth, iFpL)
  GO(wcsxfrm, LFppL)
@@ -1081,7 +1141,7 @@
  GO(wcsxfrm_l, LFppLp)
  GO(wctob, iFu)
  GO(wctomb, iFpi)
-@@ -2492,7 +2764,11 @@
+@@ -2492,7 +2772,11 @@
  GOW(wctrans_l, pFpp)
  GOW(wctype, LFp)
  GOW(wctype_l, LFpp)
@@ -1093,7 +1153,7 @@
  GO(wcwidth, iFi)
  GO(wmemchr, pFpiL)
  GO(wmemcmp, iFppL)
-@@ -2605,7 +2881,7 @@
+@@ -2605,7 +2889,7 @@
  //GOM(xdr_double, iFpp)
  //GOM(xdr_enum, iFpp)
  //GOM(xdr_float, iFpp)
@@ -1102,7 +1162,7 @@
  //GOM(xdr_getcredres, iFpp)
  //GOM(xdr_hyper, iFpp)
  //GOM(xdr_int, iFpp)
-@@ -2640,7 +2916,7 @@
+@@ -2640,7 +2924,7 @@
  //GOM(xdr_short, iFpp)
  //GOM(xdr_sizeof, LFpp)
  //GOM(xdrstdio_create, vFpSu)
@@ -1111,7 +1171,7 @@
  //GOM(xdr_u_char, iFpp)
  //GOM(xdr_u_hyper, iFpp)
  //GOM(xdr_u_int, iFpp)
-@@ -2655,7 +2931,7 @@
+@@ -2655,7 +2939,7 @@
  //GOM(xdr_u_quad_t, iFpp)
  //GOM(xdr_u_short, iFpp)
  //GOM(xdr_vector, iFppuup)
@@ -1120,7 +1180,7 @@
  //GOM(xdr_wrapstring, iFpp)
  #endif
  //GO(xencrypt, 
-@@ -2666,9 +2942,17 @@
+@@ -2666,9 +2950,17 @@
  GOM(__xmknod, iFEipup)
  GOM(__xmknodat, iFEiipup)
  #endif
@@ -1140,7 +1200,19 @@
  GOM(__xstat, iFEipp)
 --- a/src/wrapped/wrappedlibrt_private.h
 +++ b/src/wrapped/wrappedlibrt_private.h
-@@ -40,8 +40,16 @@
+@@ -30,7 +30,11 @@
+ GOM(lio_listio, iFEipip)
+ // lio_listio64
+ GO(mq_close, iFi)
++#ifdef ANDROID
++GOM(mq_getattr, iFip)
++#else
+ GO(mq_getattr, iFip)
++#endif
+ GO(mq_notify, iFip)
+ GO(mq_open, iFpONN)
+ GO(__mq_open_2, iFpO)
+@@ -40,8 +44,16 @@
  GO(mq_timedreceive, lFipLpp)
  GO(mq_timedsend, iFipLup)
  GO(mq_unlink, iFp)
@@ -1259,3 +1331,46 @@
                      } else {
                          printf_log(LOG_INFO, "Warning, cannot apply %s %s on %s @%p (%ld), no elf_header found\n", BindSym(bind), DumpRelType64(t), symname, p, (int64_t)offs);
                      }
+--- a/src/emu/entrypoint.c
++++ b/src/emu/entrypoint.c
+@@ -29,6 +29,40 @@
+     SetRBP(emu, Pop64(emu));    // restore RBP
+     emu->quit = 1; // finished!
+ }
++// ANDROID (ck2/glibc): _start memanggil __libc_start_main, bukan __libc_init.
++// Implementasi upstream hanya ada di cabang #else (non-Android), jadi untuk
++// Android kita jalankan init/INIT_ARRAY lalu main dengan cara yang sama.
++int32_t EXPORT my___libc_start_main(x64emu_t* emu, int (*main) (int, char * *, char * *), int argc, char * * ubp_av, void (*init) (void), void (*fini) (void), void (*rtld_fini) (void), void (* stack_end))
++{
++    (void)argc; (void)ubp_av; (void)init; (void)fini; (void)rtld_fini; (void)stack_end;
++
++    if(my_context->elfs[0])
++        MallocHookRun(my_context->elfs[0]);
++
++    if(my_context->elfs[0]) {
++        printf_dump(LOG_DEBUG, "Calling init from main elf (Android __libc_start_main)\n");
++        RunElfInit(my_context->elfs[0], emu);
++        MarkElfInitDone(my_context->elfs[0]);
++    }
++    printf_log(LOG_DEBUG, "Transfert to main(%d, %p, %p)=>%p from __libc_start_main\n", my_context->argc, my_context->argv, my_context->envv, main);
++    Push64(emu, GetRBP(emu));   // set frame pointer
++    SetRBP(emu, GetRSP(emu));   // save RSP
++    SetRSP(emu, GetRSP(emu)&~0xFLL);    // Align RSP
++    PushExit(emu);
++    SetRDX(emu, (uint64_t)my_context->envv);
++    SetRSI(emu, (uint64_t)my_context->argv);
++    SetRDI(emu, (uint64_t)my_context->argc);
++    R_RIP=(uintptr_t)main;
++
++    DynaRun(emu);
++
++    if(!emu->quit) {
++        SetRSP(emu, GetRBP(emu));   // restore RSP
++        SetRBP(emu, Pop64(emu));    // restore RBP
++        emu->quit = 1;  // finished!
++    }
++    return (int)GetEAX(emu);
++}
+ #else
+ EXPORT int32_t my___libc_start_main(x64emu_t* emu, int (*main) (int, char * *, char * *), int argc, char * * ubp_av, void (*init) (void), void (*fini) (void), void (*rtld_fini) (void), void (* stack_end))
+ {

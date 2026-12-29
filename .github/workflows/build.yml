@@ -68,6 +68,12 @@ jobs:
           ls -la app/src/main/assets/x64test/hello
           od -An -tx1 -N16 app/src/main/assets/x64test/hello
 
+      - name: Fetch guest rootfs libs (glibc x86_64)
+        run: |
+          python3 scripts/fetch-guest-libs.py
+          ls app/src/main/assets/rootfs/lib | wc -l
+          du -sh app/src/main/assets/rootfs/lib
+
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
 

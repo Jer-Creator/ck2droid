@@ -16,6 +16,7 @@ import androidx.core.content.ContextCompat
 import com.ck2droid.databinding.ActivityMainBinding
 import com.ck2droid.model.Ck2Installation
 import com.ck2droid.native.NativeBridge
+import com.ck2droid.native.RootfsInstaller
 import com.ck2droid.store.GameStore
 import java.io.File
 import java.io.RandomAccessFile
@@ -113,6 +114,7 @@ class MainActivity : AppCompatActivity() {
         binding.btnVerify.setOnClickListener { verifyInstallation() }
 
         binding.btnTestBox64.setOnClickListener { runBox64SelfTest() }
+        binding.btnTestCk2.setOnClickListener { runCk2SelfTest() }
 
         binding.tvStatus.setOnClickListener {
             if (!hasAllFilesAccess()) requestAllFilesAccess()
@@ -381,6 +383,47 @@ class MainActivity : AppCompatActivity() {
                 renderAbout()
                 androidx.appcompat.app.AlertDialog.Builder(this@MainActivity)
                     .setTitle("Tes box64")
+                    .setMessage(sb.toString())
+                    .setPositiveButton("OK", null)
+                    .show()
+            }
+        }.start()
+    }
+
+    /**
+     * Uji M3.1: pasang rootfs glibc x86_64 lalu jalankan `ck2` asli lewat box64
+     * (belum ada X server → diharapkan berhenti di "tidak bisa buka display",
+     * yang membuktikan seluruh stack glibc/X11/GL guest berhasil dimuat).
+     */
+    private fun runCk2SelfTest() {
+        if (!detection.isInstalled) { toast("Pilih folder CK2 terlebih dahulu"); return }
+        binding.btnTestCk2.isEnabled = false
+        binding.btnTestCk2.text = "Menjalankan ck2…"
+        Thread {
+            val sb = StringBuilder()
+            sb.appendLine("box64 = ${NativeBridge.getBox64Version()}")
+            sb.appendLine("folder = ${detection.gamePath}")
+            var result: String
+            try {
+                val libDir = RootfsInstaller.ensure(assets, filesDir)
+                if (libDir == null) {
+                    result = "ERROR: assets/rootfs/lib kosong di APK (CI belum menjalankan fetch-guest-libs.py)"
+                } else {
+                    sb.appendLine("rootfs = ${libDir.absolutePath} (${RootfsInstaller.count(libDir)} lib)")
+                    val home = File(filesDir, "home").apply { mkdirs() }
+                    File(home, "tmp").mkdirs()
+                    result = NativeBridge.runCk2Test(detection.gamePath, libDir.absolutePath, home.absolutePath, 25)
+                }
+            } catch (t: Throwable) {
+                result = "ERROR: ${t.javaClass.simpleName}: ${t.message}"
+            }
+            sb.appendLine()
+            sb.append(result.take(8000))
+            runOnUiThread {
+                binding.btnTestCk2.isEnabled = true
+                binding.btnTestCk2.text = "Tes ck2 (rootfs glibc)"
+                androidx.appcompat.app.AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Tes ck2 (glibc, tanpa layar)")
                     .setMessage(sb.toString())
                     .setPositiveButton("OK", null)
                     .show()

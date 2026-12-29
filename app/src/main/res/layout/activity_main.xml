@@ -211,6 +211,14 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
                         android:text="Tes box64 (hello x86_64)" />
+
+                    <Button
+                        android:id="@+id/btnTestCk2"
+                        style="@style/AppTheme.Button.Outlined"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="Tes ck2 (rootfs glibc)" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

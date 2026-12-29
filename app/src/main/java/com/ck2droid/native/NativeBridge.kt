@@ -73,6 +73,12 @@ object NativeBridge {
     /** Jalankan ELF x86_64 (mis. asset hello) lewat box64; kembali "exit=<kode>\n<output>". */
     external fun runX64(exePath: String, arg1: String): String
 
+    /**
+     * M3.1 — uji menjalankan `ck2` asli dengan rootfs glibc guest (tanpa X server).
+     * Mengembalikan "exit=<kode>\n<output>" (timeout default 20 dtk).
+     */
+    external fun runCk2Test(gameDir: String, libDir: String, homeDir: String, timeoutSec: Int): String
+
     // ─── Game Launch ───
     external fun launchCk2(
         executablePath: String,

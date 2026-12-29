@@ -18,6 +18,8 @@ namespace box64 {
     bool  self_test();
     std::string version();
     std::string run_x64(const std::string& exe_path, const std::string& arg1);
+    std::string run_ck2_test(const std::string& game_dir, const std::string& lib_dir,
+                             const std::string& home_dir, int timeout_sec);
     int   launch(const std::string& exe, const std::string& workdir,
                  int renderer, const std::string& res, bool fullscreen,
                  const std::string& extra_args, const std::string& env_json);
@@ -108,6 +110,19 @@ Java_com_ck2droid_native_NativeBridge_runX64(JNIEnv* env, jobject, jstring exePa
     std::string out = box64::run_x64(e ? e : "", a ? a : "");
     env->ReleaseStringUTFChars(exePath, e);
     if (a) env->ReleaseStringUTFChars(arg1, a);
+    return env->NewStringUTF(out.c_str());
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_ck2droid_native_NativeBridge_runCk2Test(JNIEnv* env, jobject,
+        jstring gameDir, jstring libDir, jstring homeDir, jint timeoutSec) {
+    const char* g = env->GetStringUTFChars(gameDir, nullptr);
+    const char* l = env->GetStringUTFChars(libDir, nullptr);
+    const char* h = env->GetStringUTFChars(homeDir, nullptr);
+    std::string out = box64::run_ck2_test(g ? g : "", l ? l : "", h ? h : "", timeoutSec > 0 ? timeoutSec : 20);
+    env->ReleaseStringUTFChars(gameDir, g);
+    env->ReleaseStringUTFChars(libDir, l);
+    env->ReleaseStringUTFChars(homeDir, h);
     return env->NewStringUTF(out.c_str());
 }
 

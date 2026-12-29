@@ -21,6 +21,8 @@
 #include <cerrno>
 #include <unistd.h>
 #include <poll.h>
+#include <ctime>
+#include <utility>
 #include <sys/wait.h>
 #include <sys/types.h>
 #include <signal.h>
@@ -170,6 +172,99 @@ bool alive(int pid) {
 }
 
 int current_pid() { return g_pid; }
+
+
+// ─── M3.1: jalankan binary x86_64 dengan cwd + env tambahan + timeout ───
+std::string run_x64_cmd(const std::string& exe_path, const std::string& workdir,
+                        const std::vector<std::string>& args,
+                        const std::vector<std::pair<std::string, std::string>>& envs,
+                        int timeout_ms) {
+    if (g_box64_bin.empty() || access(g_box64_bin.c_str(), X_OK) != 0) {
+        return "ERROR: box64 belum siap (" + g_box64_bin + ")";
+    }
+    if (access(exe_path.c_str(), R_OK) != 0) {
+        return "ERROR: tidak bisa baca " + exe_path + ": " + strerror(errno);
+    }
+    int pfd[2];
+    if (pipe(pfd) != 0) return std::string("ERROR: pipe() gagal: ") + strerror(errno);
+
+    pid_t pid = fork();
+    if (pid < 0) {
+        close(pfd[0]); close(pfd[1]);
+        return std::string("ERROR: fork() gagal: ") + strerror(errno);
+    }
+    if (pid == 0) {
+        dup2(pfd[1], STDOUT_FILENO);
+        dup2(pfd[1], STDERR_FILENO);
+        close(pfd[0]); close(pfd[1]);
+        for (auto& kv : envs) setenv(kv.first.c_str(), kv.second.c_str(), 1);
+        if (!workdir.empty()) { if (chdir(workdir.c_str()) != 0) { fprintf(stderr, "chdir(%s): %s\n", workdir.c_str(), strerror(errno)); _exit(126); } }
+        std::vector<char*> argv;
+        argv.push_back(const_cast<char*>(g_box64_bin.c_str()));
+        argv.push_back(const_cast<char*>(exe_path.c_str()));
+        for (auto& a : args) argv.push_back(const_cast<char*>(a.c_str()));
+        argv.push_back(nullptr);
+        execv(g_box64_bin.c_str(), argv.data());
+        fprintf(stderr, "execv(%s) gagal: %s\n", g_box64_bin.c_str(), strerror(errno));
+        _exit(127);
+    }
+
+    close(pfd[1]);
+    std::string out;
+    char buf[4096];
+    bool timed_out = false;
+    struct timespec t0, t1;
+    clock_gettime(CLOCK_MONOTONIC, &t0);
+    for (;;) {
+        clock_gettime(CLOCK_MONOTONIC, &t1);
+        int elapsed = (int)((t1.tv_sec - t0.tv_sec) * 1000 + (t1.tv_nsec - t0.tv_nsec) / 1000000);
+        int left = timeout_ms - elapsed;
+        if (left <= 0) { timed_out = true; break; }
+        struct pollfd p{ pfd[0], POLLIN, 0 };
+        int pr = poll(&p, 1, left);
+        if (pr == 0) { timed_out = true; break; }
+        if (pr < 0) { if (errno == EINTR) continue; break; }
+        ssize_t n = read(pfd[0], buf, sizeof(buf));
+        if (n <= 0) break;
+        if (out.size() < 128 * 1024) out.append(buf, (size_t)n);
+    }
+    if (timed_out) kill(pid, SIGKILL);
+    int status = 0;
+    waitpid(pid, &status, 0);
+    close(pfd[0]);
+
+    std::string res;
+    if (timed_out) res = "TIMEOUT (> " + std::to_string(timeout_ms / 1000) + " dtk) — proses dihentikan\n";
+    else if (WIFEXITED(status)) res = "exit=" + std::to_string(WEXITSTATUS(status)) + "\n";
+    else if (WIFSIGNALED(status)) res = "signal=" + std::to_string(WTERMSIG(status)) + "\n";
+    else res = "status=?\n";
+    res += out;
+    if (res.size() > 128 * 1024) res.resize(128 * 1024);
+    return res;
+}
+
+// ─── M3.1: uji ck2 dengan rootfs glibc guest (tanpa X server) ───
+std::string run_ck2_test(const std::string& game_dir, const std::string& lib_dir,
+                         const std::string& home_dir, int timeout_sec) {
+    std::string exe = game_dir + "/ck2";
+    std::string libs = lib_dir + ":" + game_dir;
+    std::vector<std::pair<std::string, std::string>> envs = {
+        {"BOX64_LD_LIBRARY_PATH", libs},
+        {"LD_LIBRARY_PATH", libs},
+        {"BOX64_PATH", libs},
+        {"HOME", home_dir},
+        {"XDG_DATA_HOME", home_dir + "/.local/share"},
+        {"XDG_CONFIG_HOME", home_dir + "/.config"},
+        {"TMPDIR", home_dir + "/tmp"},
+        {"DISPLAY", ":0"},
+        {"BOX64_NOBANNER", "0"},
+        {"BOX64_LOG", "0"},
+        {"BOX64_SHOWSEGV", "1"},
+        {"BOX64_SHOWBT", "0"},
+    };
+    std::vector<std::string> args;
+    return run_x64_cmd(exe, game_dir, args, envs, timeout_sec * 1000);
+}
 
 } // namespace box64
 

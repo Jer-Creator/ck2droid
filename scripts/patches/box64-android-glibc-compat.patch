@@ -1,6 +1,6 @@
 --- a/src/wrapped/wrappedlibc.c
 +++ b/src/wrapped/wrappedlibc.c
-@@ -5056,4 +5056,275 @@
+@@ -5056,4 +5056,281 @@
      freeMy();       \
      return;     // do not unload...
  
@@ -256,7 +256,13 @@
 +{ return sendmmsg(fd, (struct mmsghdr*)msgvec, vlen, flags); }
 +EXPORT void* my___xpg_basename(void* path) { return basename((char*)path); }
 +EXPORT int32_t my___xpg_strerror_r(int32_t errnum, void* buf, uintptr_t buflen)
-+{ return strerror_r(errnum, (char*)buf, buflen); }
++{
++    // bionic: strerror_r() varian GNU (return char*), __xpg_strerror_r glibc: return int (0 = sukses)
++    if (!buflen) { errno = ERANGE; return -1; }
++    char* r = strerror_r(errnum, (char*)buf, buflen);
++    (void)r;
++    return 0;
++}
 +EXPORT int32_t my_name_to_handle_at(int32_t dirfd, void* path, void* handle, void* mount_id, int32_t flags)
 +{ (void)dirfd; (void)path; (void)handle; (void)mount_id; (void)flags; errno = ENOSYS; return -1; }
 +

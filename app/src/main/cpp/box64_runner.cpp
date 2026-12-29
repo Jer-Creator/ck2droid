@@ -291,6 +291,10 @@ std::string run_x64_cmd(const std::string& exe_path, const std::string& workdir,
     return res;
 }
 
+// Daftar lib yang harus diemulasikan (bukan di-wrap ke native): X11 + GL + audio + util.
+static const char* EMULATED_LIBS =
+    "libGL.so.1:libGLU.so.1:libGLX.so.0:libX11-xcb.so.1:libX11.so.6:libXau.so.6:libXcomposite.so.1:libXcursor.so.1:libXdamage.so.1:libXdmcp.so.6:libXext.so.6:libXfixes.so.3:libXi.so.6:libXinerama.so.1:libXrandr.so.2:libXrender.so.1:libXss.so.1:libXtst.so.6:libXxf86vm.so.1:libasound.so.2:libpulse-simple.so.0:libpulse.so.0:libxcb.so.1:libbsd.so.0:libuuid.so.1:libz.so.1:libnsl.so.1:libutil.so.1";
+
 // ─── M3.1: uji ck2 dengan rootfs glibc guest (tanpa X server) ───
 std::string run_ck2_test(const std::string& game_dir, const std::string& lib_dir,
                          const std::string& home_dir, int timeout_sec) {
@@ -302,6 +306,9 @@ std::string run_ck2_test(const std::string& game_dir, const std::string& lib_dir
     std::vector<std::pair<std::string, std::string>> envs = {
         {"BOX64_LD_LIBRARY_PATH", libs},
         {"LD_LIBRARY_PATH", libs},
+        // Lib-lib ini di-box64 "wrapped" ke versi native Android yang TIDAK ada (libX11/libGL/libasound…),
+        // jadi paksa box64 mengemulasikan versi guest x86_64 dari rootfs.
+        {"BOX64_EMULATED_LIBS", EMULATED_LIBS},
         {"BOX64_PATH", libs},
         {"HOME", home_dir},
         {"XDG_DATA_HOME", home_dir + "/.local/share"},

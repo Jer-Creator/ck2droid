@@ -57,7 +57,7 @@ class MainActivity : AppCompatActivity() {
 
         store = GameStore(applicationContext)
 
-        if (!NativeBridge.init(filesDir.absolutePath, cacheDir.absolutePath)) {
+        if (!NativeBridge.init(filesDir.absolutePath, cacheDir.absolutePath, applicationInfo.nativeLibraryDir)) {
             toast("Native layer gagal dimuat: ${NativeBridge.lastErrorMessage}")
         }
 

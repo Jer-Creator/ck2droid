@@ -19,7 +19,7 @@ object NativeBridge {
         private set
 
     @JvmStatic
-    fun init(filesDir: String, cacheDir: String): Boolean {
+    fun init(filesDir: String, cacheDir: String, nativeLibDir: String): Boolean {
         if (initialized) return true
 
         try {
@@ -31,13 +31,26 @@ object NativeBridge {
             return false
         }
 
-        for (lib in listOf("SDL2", "box64")) {
-            try {
-                System.loadLibrary(lib)
-                if (lib == "box64") box64Loaded = true
-            } catch (e: UnsatisfiedLinkError) {
-                android.util.Log.w("NativeBridge", "$lib belum ada (opsional): ${e.message}")
+        try {
+            System.loadLibrary("SDL2")
+        } catch (e: UnsatisfiedLinkError) {
+            android.util.Log.w("NativeBridge", "SDL2 belum ada (opsional): ${e.message}")
+        }
+
+        // box64 adalah executable PIE (bukan shared library), dinamai libbox64.so
+        // supaya Android mengekstraknya ke nativeLibraryDir yang boleh di-exec.
+        val box64 = java.io.File(nativeLibDir, "libbox64.so")
+        if (box64.exists()) {
+            setBox64Binary(box64.absolutePath)
+            box64Loaded = testBox64()
+            if (box64Loaded) {
+                android.util.Log.i("NativeBridge", "box64 siap: ${getBox64Version()}")
+            } else {
+                lastErrorMessage = "libbox64.so ada tapi tidak bisa di-exec: ${box64.absolutePath}"
+                android.util.Log.e("NativeBridge", lastErrorMessage)
             }
+        } else {
+            android.util.Log.w("NativeBridge", "libbox64.so belum ditanam (M2): ${box64.absolutePath}")
         }
 
         initialized = try {
@@ -52,6 +65,7 @@ object NativeBridge {
     fun isInitialized(): Boolean = initialized
 
     // ─── Environment / Box64 ───
+    external fun setBox64Binary(path: String)
     external fun setBox64Env(envJson: String): Boolean
     external fun testBox64(): Boolean
     external fun getBox64Version(): String

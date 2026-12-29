@@ -13,6 +13,7 @@
 
 // ─── Modul eksternal ───
 namespace box64 {
+    void  set_box64_binary(const std::string& path);
     bool  set_env_from_json(const std::string& json);
     bool  self_test();
     std::string version();
@@ -71,6 +72,14 @@ Java_com_ck2droid_native_NativeBridge_nInit(JNIEnv* env, jobject, jstring filesD
 }
 
 // ─── Box64 ───
+
+JNIEXPORT void JNICALL
+Java_com_ck2droid_native_NativeBridge_setBox64Binary(JNIEnv* env, jobject, jstring path) {
+    const char* p = env->GetStringUTFChars(path, nullptr);
+    box64::set_box64_binary(p ? p : "");
+    LOGI("box64 binary: %s", p ? p : "(null)");
+    env->ReleaseStringUTFChars(path, p);
+}
 
 JNIEXPORT jboolean JNICALL
 Java_com_ck2droid_native_NativeBridge_setBox64Env(JNIEnv* env, jobject, jstring json) {

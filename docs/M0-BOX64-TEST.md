@@ -28,8 +28,10 @@ Tujuan: pastikan box64 aarch64 bisa dibangun untuk Android dan menjalankan binar
 ## Yang perlu dibuktikan sebelum M3 (uji di perangkat)
 
 - [ ] `nativeLibraryDir/libbox64.so` bisa di-exec dari app (useLegacyPackaging=true) → di APK
-      ci-7 ini yang diuji: Settings harus menampilkan `Box64: Box64 arm64 v0.4.4 nogit`.
-- [ ] box64 menjalankan ELF x86_64 sederhana (kode keluar 0, output benar).
+      ini yang diuji: Settings harus menampilkan `Box64: Box64 arm64 v0.4.4 nogit`.
+- [ ] box64 menjalankan ELF x86_64 sederhana (kode keluar 0, output benar) → tombol
+      **"Tes box64 (hello x86_64)"** di kartu Konfigurasi: harus muncul `exit=0` dan teks
+      `hello from x86_64 via box64`.
 - [ ] Dynarec aktif (`BOX64_DYNAREC=1`, `BOX64_LOG=1`) di Helio G96 (Cortex-A76/A55, ARMv8.2).
 - [ ] Catatan: box64 hasil build ini butuh API ≥ 28; di perangkat API 26–27 box64 tidak
       akan bisa dimuat (app menampilkan pesan gagal, UI lain tetap jalan).

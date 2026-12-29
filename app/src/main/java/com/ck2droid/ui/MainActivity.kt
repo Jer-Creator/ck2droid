@@ -80,7 +80,7 @@ class MainActivity : AppCompatActivity() {
             }
             if (!hasAllFilesAccess()) { requestAllFilesAccess(); return@setOnClickListener }
             if (!NativeBridge.box64Loaded) {
-                toast("Runtime belum ditanam: libbox64.so & grafis (tahap M2–M3). UI ini baru scaffold.")
+                toast("box64 belum siap di perangkat ini — lihat 'Tes box64' di kartu Konfigurasi.")
                 return@setOnClickListener
             }
             startActivity(Intent(this, GameActivity::class.java))
@@ -97,6 +97,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.btnVerify.setOnClickListener { verifyInstallation() }
+
+        binding.btnTestBox64.setOnClickListener { runBox64SelfTest() }
 
         binding.tvStatus.setOnClickListener {
             if (!hasAllFilesAccess()) requestAllFilesAccess()
@@ -276,7 +278,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderConfig() {
         val cfg = store.loadConfig()
-        val runtime = if (NativeBridge.box64Loaded) "box64: siap" else "box64: belum ditanam (M2)"
+        val runtime = if (NativeBridge.box64Loaded) "box64: siap · ${NativeBridge.getBox64Version()}" else "box64: belum ditanam / gagal exec"
         binding.tvConfig.text = buildString {
             appendLine("Profil    : ${cfg.deviceProfile.label}")
             appendLine("Renderer  : ${cfg.renderer.label}")
@@ -329,6 +331,46 @@ class MainActivity : AppCompatActivity() {
                 notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
+    }
+
+    /**
+     * Uji M2: salin hello x86_64 dari assets ke filesDir lalu jalankan lewat box64.
+     * Hasil (exit code + output) ditampilkan di dialog.
+     */
+    private fun runBox64SelfTest() {
+        binding.btnTestBox64.isEnabled = false
+        binding.btnTestBox64.text = "Menjalankan tes…"
+        Thread {
+            val sb = StringBuilder()
+            sb.appendLine("box64Loaded = ${NativeBridge.box64Loaded}")
+            sb.appendLine("versi      = ${NativeBridge.getBox64Version()}")
+            var result = "ERROR: asset x64test/hello tidak ditemukan di APK"
+            try {
+                val dir = File(filesDir, "x64test")
+                dir.mkdirs()
+                val out = File(dir, "hello")
+                if (out.exists()) out.delete()
+                assets.open("x64test/hello").use { inp ->
+                    out.outputStream().use { inp.copyTo(it) }
+                }
+                out.setExecutable(true, false)
+                sb.appendLine("binary     = ${out.absolutePath} (${out.length()} byte)")
+                result = NativeBridge.runX64(out.absolutePath, "")
+            } catch (t: Throwable) {
+                result = "ERROR: ${t.javaClass.simpleName}: ${t.message}"
+            }
+            sb.appendLine()
+            sb.append(result.take(4000))
+            runOnUiThread {
+                binding.btnTestBox64.isEnabled = true
+                binding.btnTestBox64.text = "Tes box64 (hello x86_64)"
+                androidx.appcompat.app.AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Tes box64")
+                    .setMessage(sb.toString())
+                    .setPositiveButton("OK", null)
+                    .show()
+            }
+        }.start()
     }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()

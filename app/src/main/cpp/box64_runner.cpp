@@ -20,6 +20,7 @@
 #include <cstdio>
 #include <cerrno>
 #include <unistd.h>
+#include <poll.h>
 #include <sys/wait.h>
 #include <sys/types.h>
 #include <signal.h>
@@ -169,5 +170,82 @@ bool alive(int pid) {
 }
 
 int current_pid() { return g_pid; }
+
+} // namespace box64
+
+// ─── Uji jalan: jalankan ELF x86_64 (hello) lewat box64, tangkap output & exit code ───
+// Dipakai tombol "Tes box64" (M2). Mengembalikan string "exit=<kode>\n<output>".
+// Batas waktu 15 detik; bila lewat, child di-kill dan dilaporkan "TIMEOUT".
+namespace box64 {
+
+std::string run_x64(const std::string& exe_path, const std::string& arg1) {
+    if (g_box64_bin.empty() || access(g_box64_bin.c_str(), X_OK) != 0) {
+        return "ERROR: box64 belum siap (" + g_box64_bin + ")";
+    }
+    int pfd[2];
+    if (pipe(pfd) != 0) {
+        return std::string("ERROR: pipe() gagal: ") + strerror(errno);
+    }
+
+    pid_t pid = fork();
+    if (pid < 0) {
+        close(pfd[0]); close(pfd[1]);
+        return std::string("ERROR: fork() gagal: ") + strerror(errno);
+    }
+    if (pid == 0) {
+        // child
+        dup2(pfd[1], STDOUT_FILENO);
+        dup2(pfd[1], STDERR_FILENO);
+        close(pfd[0]); close(pfd[1]);
+        const char* bin = g_box64_bin.c_str();
+        const char* exe = exe_path.c_str();
+        const char* a1 = arg1.empty() ? nullptr : arg1.c_str();
+        if (a1) {
+            execl(bin, bin, exe, a1, (char*)nullptr);
+        } else {
+            execl(bin, bin, exe, (char*)nullptr);
+        }
+        fprintf(stderr, "execl(%s) gagal: %s\n", bin, strerror(errno));
+        _exit(127);
+    }
+
+    close(pfd[1]);
+    std::string out;
+    char buf[4096];
+    bool timed_out = false;
+    // Baca stdout secara non-blocking dengan tenggat 15 dtk.
+    for (;;) {
+        struct pollfd p{ pfd[0], POLLIN, 0 };
+        int pr = poll(&p, 1, 15000);
+        if (pr == 0) { timed_out = true; break; }
+        if (pr < 0) {
+            if (errno == EINTR) continue;
+            break;
+        }
+        ssize_t n = read(pfd[0], buf, sizeof(buf));
+        if (n <= 0) break;   // EOF
+        if (out.size() < 64 * 1024) out.append(buf, (size_t)n);
+    }
+    if (timed_out) {
+        kill(pid, SIGKILL);
+    }
+    int status = 0;
+    waitpid(pid, &status, 0);
+    close(pfd[0]);
+
+    std::string res;
+    if (timed_out) {
+        res = "TIMEOUT (>15s)\n";
+    } else if (WIFEXITED(status)) {
+        res = "exit=" + std::to_string(WEXITSTATUS(status)) + "\n";
+    } else if (WIFSIGNALED(status)) {
+        res = "signal=" + std::to_string(WTERMSIG(status)) + "\n";
+    } else {
+        res = "status=?\n";
+    }
+    res += out;
+    if (res.size() > 64 * 1024) res.resize(64 * 1024);
+    return res;
+}
 
 } // namespace box64

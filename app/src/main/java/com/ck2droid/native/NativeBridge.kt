@@ -70,6 +70,9 @@ object NativeBridge {
     external fun testBox64(): Boolean
     external fun getBox64Version(): String
 
+    /** Jalankan ELF x86_64 (mis. asset hello) lewat box64; kembali "exit=<kode>\n<output>". */
+    external fun runX64(exePath: String, arg1: String): String
+
     // ─── Game Launch ───
     external fun launchCk2(
         executablePath: String,

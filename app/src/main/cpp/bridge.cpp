@@ -17,6 +17,7 @@ namespace box64 {
     bool  set_env_from_json(const std::string& json);
     bool  self_test();
     std::string version();
+    std::string run_x64(const std::string& exe_path, const std::string& arg1);
     int   launch(const std::string& exe, const std::string& workdir,
                  int renderer, const std::string& res, bool fullscreen,
                  const std::string& extra_args, const std::string& env_json);
@@ -98,6 +99,16 @@ Java_com_ck2droid_native_NativeBridge_testBox64(JNIEnv*, jobject) {
 JNIEXPORT jstring JNICALL
 Java_com_ck2droid_native_NativeBridge_getBox64Version(JNIEnv* env, jobject) {
     return env->NewStringUTF(box64::version().c_str());
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_ck2droid_native_NativeBridge_runX64(JNIEnv* env, jobject, jstring exePath, jstring arg1) {
+    const char* e = env->GetStringUTFChars(exePath, nullptr);
+    const char* a = arg1 ? env->GetStringUTFChars(arg1, nullptr) : nullptr;
+    std::string out = box64::run_x64(e ? e : "", a ? a : "");
+    env->ReleaseStringUTFChars(exePath, e);
+    if (a) env->ReleaseStringUTFChars(arg1, a);
+    return env->NewStringUTF(out.c_str());
 }
 
 // ─── Launch ───

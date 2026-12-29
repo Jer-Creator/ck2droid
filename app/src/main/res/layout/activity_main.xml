@@ -203,6 +203,14 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
                         android:text="Pengaturan" />
+
+                    <Button
+                        android:id="@+id/btnTestBox64"
+                        style="@style/AppTheme.Button.Outlined"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="Tes box64 (hello x86_64)" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

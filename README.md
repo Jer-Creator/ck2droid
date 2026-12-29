@@ -3,9 +3,11 @@
 Port komunitas **Crusader Kings II (build Linux x86_64)** ke Android ARM64 lewat **Box64** —
 tanpa root, tanpa Wine.
 
-> **Status: v0.1.0-scaffold (M1).** UI, deteksi folder game, pengaturan, dan pipeline CI/APK sudah
-> jalan. **Gameplay belum bisa** — runtime `libbox64.so` + X server + gl4es baru ditanam di M2–M4.
-> Lihat [docs/PLAN.md](docs/PLAN.md) dan [docs/M0-RESEARCH.md](docs/M0-RESEARCH.md).
+> **Status: M2.** UI, deteksi folder game, pengaturan, CI/APK jalan; **box64 (libbox64.so) sudah
+> tertanam di APK** dan bisa diuji dari app (tombol "Tes box64" → menjalankan program `hello`
+> x86_64). **Gameplay belum bisa** — X server + gl4es baru ditanam di M3–M4.
+> Lihat [docs/PLAN.md](docs/PLAN.md), [docs/M3-PLAN.md](docs/M3-PLAN.md),
+> [docs/M0-RESEARCH.md](docs/M0-RESEARCH.md).
 
 CK2Droid **tidak menyertakan file game**. Kamu butuh build Linux CK2 milik sendiri (Steam appid
 203770 — base game gratis).
@@ -42,7 +44,11 @@ Box64 cukup menerjemahkan instruksi CPU — tanpa Wine, tanpa DXVK, tanpa proot.
   Box64, batas FPS, audio/VSync.
 - Native layer (JNI + box64 runner + SDL shim) sudah terkompilasi; `box64_runner` sudah memakai env
   CK2/X11 (DISPLAY, SDL_VIDEODRIVER=x11, LIBGL_ES/LIBGL_GL).
-- CI: push ke `main` → APK debug → artifact + GitHub Release (`ci-<n>`). Tag `v*` → release rilis.
+- **M2:** `libbox64.so` (box64 v0.4.4, NDK r26.3, android-28, PIE aarch64) dibangun di CI dan
+  ikut di dalam APK; tombol **"Tes box64 (hello x86_64)"** menjalankan program x86_64 statik
+  kecil lewat box64 dan menampilkan exit code + output.
+- CI: push ke `main` → APK debug → artifact + GitHub Release (`ci-<n>`); workflow `box64.yml`
+  membangun `libbox64.so` saja (artifact + rilis `box64-ci-<n>`). Tag `v*` → release rilis.
 - APK rilis pertama: https://github.com/Jer-Creator/ck2droid/releases/tag/ci-2
   (unduh `app-debug.apk`; uninstall versi lama dulu bila ada).
 

@@ -60,6 +60,14 @@ jobs:
           sh scripts/build-box64.sh
           ls -la app/src/main/jniLibs/arm64-v8a/
 
+      - name: Build x86_64 hello test binary
+        run: |
+          mkdir -p app/src/main/assets/x64test
+          gcc -nostdlib -static -Os -fno-stack-protector -fno-pie -no-pie \
+              -Wl,-e,_start -o app/src/main/assets/x64test/hello tools/x64test/hello.c
+          ls -la app/src/main/assets/x64test/hello
+          od -An -tx1 -N16 app/src/main/assets/x64test/hello
+
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
 

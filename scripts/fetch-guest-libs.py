@@ -24,6 +24,8 @@ PACKAGES = [
     "libc6", "libstdc++6", "libgcc-s1",
     # util
     "zlib1g", "libuuid1",
+    # libtbb.so.2: depot CK2 menyertakan versi 32-bit (i386) — ck2 x86_64 butuh yang 64-bit
+    "libtbb2",
     # X11 client
     "libx11-6", "libxcb1", "libxau6", "libxdmcp6", "libbsd0", "libmd0",
     "libxext6", "libxrender1", "libxfixes3", "libxrandr2", "libxinerama1",

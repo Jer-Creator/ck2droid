@@ -129,7 +129,7 @@
 +EXPORT int32_t my___poll(void* fds, uintptr_t nfds, int32_t timeout) { return poll((struct pollfd*)fds, nfds, timeout); }
 +EXPORT int32_t my___open64_2(void* file, int32_t oflag) { return open64((const char*)file, oflag | O_CLOEXEC); }
 +EXPORT int32_t my___openat64_2(int32_t fd, void* file, int32_t oflag) { return openat64(fd, (const char*)file, oflag | O_CLOEXEC); }
-+EXPORT void my___explicit_bzero_chk(void* ptr, uintptr_t len, uintptr_t osize) { (void)osize; memset(ptr, 0, len); __asm__ __volatile__("" :: "r"(ptr) : "memory"); }
++// __explicit_bzero_chk: box64 sudah punya my___explicit_bzero_chk (ditunjuk lewat GOM vFEpLL)
 +EXPORT void my_explicit_bzero(void* ptr, uintptr_t len) { memset(ptr, 0, len); __asm__ __volatile__("" :: "r"(ptr) : "memory"); }
 +EXPORT uintptr_t my___fdelt_chk(intptr_t d) { return (uintptr_t)((unsigned long)d / (8 * sizeof(unsigned long))); }
 +EXPORT void* my_secure_getenv(void* name) { return getenv((const char*)name); }
@@ -288,7 +288,7 @@
  GO(explicit_bzero, vFpL)
 +#endif
 +#ifdef ANDROID
-+GOM(__explicit_bzero_chk, vFpLL)
++GOM(__explicit_bzero_chk, vFEpLL)
 +#else
  GO(__explicit_bzero_chk, vFpLL)
 +#endif

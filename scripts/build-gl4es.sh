@@ -42,10 +42,14 @@ cmake --build "$BUILD" -j"$(nproc)"
 
 echo "==> Salin libGL.so.1…"
 mkdir -p "$OUT"
-find "$BUILD" -name 'libGL.so*' -type f \( -name 'libGL.so' -o -name 'libGL.so.1' \) | head -5
-GLFILE=$(find "$BUILD" -name 'libGL.so.1' -type f | head -1)
+# gl4es menaruh hasil link di <src>/lib/libGL.so.1 (bukan di build dir)
+GLFILE=$(find "$BUILD" "$SRC/lib" -name 'libGL.so.1' -type f 2>/dev/null | head -1)
 if [ -z "$GLFILE" ]; then
-  echo "ERROR: libGL.so.1 tidak ditemukan di hasil build"; find "$BUILD" -name 'libGL*' | head; exit 1
+  echo "ERROR: libGL.so.1 tidak ditemukan di hasil build"
+  find "$BUILD" "$SRC" -name 'libGL*' 2>/dev/null | head
+  exit 1
 fi
+echo "    ketemu: $GLFILE"
+ls -la "$(dirname "$GLFILE")" 
 cp "$GLFILE" "$OUT/libgl4es.so"
 ls -la "$OUT/libgl4es.so"

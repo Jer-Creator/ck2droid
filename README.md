@@ -43,6 +43,8 @@ Box64 cukup menerjemahkan instruksi CPU — tanpa Wine, tanpa DXVK, tanpa proot.
 - Native layer (JNI + box64 runner + SDL shim) sudah terkompilasi; `box64_runner` sudah memakai env
   CK2/X11 (DISPLAY, SDL_VIDEODRIVER=x11, LIBGL_ES/LIBGL_GL).
 - CI: push ke `main` → APK debug → artifact + GitHub Release (`ci-<n>`). Tag `v*` → release rilis.
+- APK rilis pertama: https://github.com/Jer-Creator/ck2droid/releases/tag/ci-2
+  (unduh `app-debug.apk`; uninstall versi lama dulu bila ada).
 
 ## Build lokal
 

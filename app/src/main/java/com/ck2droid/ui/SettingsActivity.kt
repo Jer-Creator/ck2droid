@@ -80,9 +80,11 @@ class SettingsActivity : AppCompatActivity() {
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
 
-        tvVersion.text = if (NativeBridge.box64Loaded)
-            "Box64: ${NativeBridge.getBox64Version()}"
-        else "Box64: belum ditanam (tahap M2)"
+        val pkg = packageManager.getPackageInfo(packageName, 0)
+        tvVersion.text = buildString {
+            appendLine("CK2Droid v${pkg.versionName} (build ${if (android.os.Build.VERSION.SDK_INT >= 28) pkg.longVersionCode else pkg.versionCode.toLong()})")
+            append("Box64: " + if (NativeBridge.box64Loaded) NativeBridge.getBox64Version() else "belum ditanam / gagal exec")
+        }
 
         btnSave.setOnClickListener {
             val renderer = renderers[rendererSpinner.selectedItemPosition]

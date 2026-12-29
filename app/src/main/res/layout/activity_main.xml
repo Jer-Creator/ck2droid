@@ -215,9 +215,11 @@
             </com.google.android.material.card.MaterialCardView>
 
             <TextView
+                android:id="@+id/tvAbout"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center"
+                android:lineSpacingExtra="2dp"
                 android:text="CK2Droid tidak menyertakan file game.\nKamu perlu build Linux CK2 (Steam) yang kamu miliki."
                 android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="11sp" />

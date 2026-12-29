@@ -25,13 +25,27 @@ Tujuan: pastikan box64 aarch64 bisa dibangun untuk Android dan menjalankan binar
   `nativeLibraryDir/libbox64.so`, memanggil `setBox64Binary(path)` (JNI baru), lalu
   `testBox64()` mengecek izin exec.
 
-## Yang perlu dibuktikan sebelum M3 (uji di perangkat)
+## Diuji di perangkat — Infinix Note 12 (X670, Helio G96, Android 13) — BERHASIL (APK ci-11)
 
-- [ ] `nativeLibraryDir/libbox64.so` bisa di-exec dari app (useLegacyPackaging=true) → di APK
-      ini yang diuji: Settings harus menampilkan `Box64: Box64 arm64 v0.4.4 nogit`.
-- [ ] box64 menjalankan ELF x86_64 sederhana (kode keluar 0, output benar) → tombol
-      **"Tes box64 (hello x86_64)"** di kartu Konfigurasi: harus muncul `exit=0` dan teks
-      `hello from x86_64 via box64`.
-- [ ] Dynarec aktif (`BOX64_DYNAREC=1`, `BOX64_LOG=1`) di Helio G96 (Cortex-A76/A55, ARMv8.2).
+Output dialog "Tes box64 (hello x86_64)" (2026-12-30):
+
+```
+box64Loaded = true
+versi   = Box64 arm64 v0.4.4 nogit with Dynarec built on Dec 29 2026 17:02:45
+binary  = /data/user/0/com.ck2droid/files/x64test/hello (9264 byte)
+
+exit=0
+sh: lscpu: inaccessible or not found
+hello from x86_64 via box64
+```
+
+- [x] `nativeLibraryDir/libbox64.so` bisa di-exec dari app (useLegacyPackaging=true).
+- [x] box64 + **Dynarec** menjalankan ELF x86_64 statik (`hello`): `exit=0`, output benar.
+- [ ] Dynarec dengan `BOX64_LOG=1` — belum dicoba (belum perlu).
+- Catatan: baris `sh: lscpu: inaccessible or not found` berasal dari box64 sendiri yang
+      memanggil `lscpu` untuk mendeteksi CPU (tidak ada di Android) — tidak berbahaya, box64
+      tetap memakai jalur deteksi cadangan.
+- Catatan: box64 hasil build ini butuh API ≥ 28; di perangkat API 26–27 box64 tidak akan
+  bisa dimuat (app menampilkan pesan gagal, UI lain tetap jalan).
 - [ ] Catatan: box64 hasil build ini butuh API ≥ 28; di perangkat API 26–27 box64 tidak
       akan bisa dimuat (app menampilkan pesan gagal, UI lain tetap jalan).

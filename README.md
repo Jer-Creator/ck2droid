@@ -46,7 +46,9 @@ Box64 cukup menerjemahkan instruksi CPU — tanpa Wine, tanpa DXVK, tanpa proot.
   CK2/X11 (DISPLAY, SDL_VIDEODRIVER=x11, LIBGL_ES/LIBGL_GL).
 - **M2:** `libbox64.so` (box64 v0.4.4, NDK r26.3, android-28, PIE aarch64) dibangun di CI dan
   ikut di dalam APK; tombol **"Tes box64 (hello x86_64)"** menjalankan program x86_64 statik
-  kecil lewat box64 dan menampilkan exit code + output.
+  kecil lewat box64 dan menampilkan exit code + output. **Sudah teruji di perangkat**
+  (Infinix Note 12 / Helio G96, Android 13): `exit=0`, `hello from x86_64 via box64`,
+  `Box64 arm64 v0.4.4 nogit with Dynarec`.
 - CI: push ke `main` → APK debug → artifact + GitHub Release (`ci-<n>`); workflow `box64.yml`
   membangun `libbox64.so` saja (artifact + rilis `box64-ci-<n>`). Tag `v*` → release rilis.
 - APK rilis pertama: https://github.com/Jer-Creator/ck2droid/releases/tag/ci-2

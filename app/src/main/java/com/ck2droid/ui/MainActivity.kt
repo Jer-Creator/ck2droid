@@ -63,11 +63,25 @@ class MainActivity : AppCompatActivity() {
 
         requestNotificationPermission()
         setupUi()
+        renderAbout()
     }
 
     override fun onResume() {
         super.onResume()
         autoDetect()
+    }
+
+    /** Versi aplikasi (dari PackageManager) + versi box64. */
+    private fun renderAbout() {
+        val pkg = packageManager.getPackageInfo(packageName, 0)
+        val appVer = "${pkg.versionName} (build ${if (Build.VERSION.SDK_INT >= 28) pkg.longVersionCode else pkg.versionCode.toLong()})"
+        val boxVer = if (NativeBridge.box64Loaded) NativeBridge.getBox64Version() else "belum siap"
+        binding.tvAbout.text = buildString {
+            appendLine("CK2Droid v$appVer")
+            appendLine("box64: $boxVer")
+            appendLine("CK2Droid tidak menyertakan file game.")
+            append("Kamu perlu build Linux CK2 (Steam) yang kamu miliki.")
+        }
     }
 
     private fun setupUi() {
@@ -364,6 +378,7 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 binding.btnTestBox64.isEnabled = true
                 binding.btnTestBox64.text = "Tes box64 (hello x86_64)"
+                renderAbout()
                 androidx.appcompat.app.AlertDialog.Builder(this@MainActivity)
                     .setTitle("Tes box64")
                     .setMessage(sb.toString())

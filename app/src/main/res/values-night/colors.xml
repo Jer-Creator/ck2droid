@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Aksen brand mode gelap: emas terang di atas coklat gelap -->
+    <color name="ck2_primary">#E2C25A</color>
+    <color name="ck2_on_primary">#3B2F00</color>
+    <color name="ck2_primary_container">#574400</color>
+    <color name="ck2_on_primary_container">#F5E3A8</color>
+
+    <!-- Skema Material 3 gelap — coklat batu -->
+    <color name="md_theme_secondary">#D6C6A1</color>
+    <color name="md_theme_onSecondary">#3B3018</color>
+    <color name="md_theme_secondaryContainer">#52462B</color>
+    <color name="md_theme_onSecondaryContainer">#F3E2BC</color>
+    <color name="md_theme_tertiary">#FFB4AB</color>
+    <color name="md_theme_onTertiary">#5B1613</color>
+    <color name="md_theme_tertiaryContainer">#8A2B25</color>
+    <color name="md_theme_onTertiaryContainer">#FFDAD5</color>
+    <color name="md_theme_error">#FFB4AB</color>
+    <color name="md_theme_onError">#690005</color>
+    <color name="md_theme_errorContainer">#93000A</color>
+    <color name="md_theme_onErrorContainer">#FFDAD6</color>
+    <color name="md_theme_background">#15120A</color>
+    <color name="md_theme_onBackground">#E8E2D3</color>
+    <color name="md_theme_surface">#15120A</color>
+    <color name="md_theme_onSurface">#E8E2D3</color>
+    <color name="md_theme_surfaceVariant">#4A4537</color>
+    <color name="md_theme_onSurfaceVariant">#CDC6B4</color>
+    <color name="md_theme_outline">#96907E</color>
+    <color name="md_theme_outlineVariant">#4A4537</color>
+    <color name="md_theme_inverseSurface">#E8E2D3</color>
+    <color name="md_theme_inverseOnSurface">#332F24</color>
+    <color name="md_theme_inversePrimary">#8A6D1F</color>
+    <color name="md_theme_surfaceDim">#15120A</color>
+    <color name="md_theme_surfaceBright">#3C362A</color>
+    <color name="md_theme_surfaceContainerLowest">#0F0D05</color>
+    <color name="md_theme_surfaceContainerLow">#1F1B10</color>
+    <color name="md_theme_surfaceContainer">#231F14</color>
+    <color name="md_theme_surfaceContainerHigh">#2E291D</color>
+    <color name="md_theme_surfaceContainerHighest">#393428</color>
+</resources>

@@ -1,0 +1,248 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2600 1330" width="2600" height="1330" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif">
+<defs>
+  <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+    <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000" flood-opacity="0.18"/>
+  </filter>
+  <linearGradient id="cgrad" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#2E7D32"/><stop offset="1" stop-color="#1B5E20"/>
+  </linearGradient>
+</defs>
+<path d="M 1150 665 C 1130.0 665, 1130.0 129, 1110 129" fill="none" stroke="#2E7D32" stroke-width="3.5" stroke-opacity="0.75"/>
+<path d="M 860 129 C 840.0 129, 840.0 171.0, 820 171.0" fill="none" stroke="#2E7D32" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 860 129 C 840.0 129, 840.0 204.0, 820 204.0" fill="none" stroke="#2E7D32" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 860 129 C 840.0 129, 840.0 237.0, 820 237.0" fill="none" stroke="#2E7D32" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 860 129 C 840.0 129, 840.0 270.0, 820 270.0" fill="none" stroke="#2E7D32" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 1150 665 C 1130.0 665, 1130.0 330, 1110 330" fill="none" stroke="#1565C0" stroke-width="3.5" stroke-opacity="0.75"/>
+<path d="M 860 330 C 840.0 330, 840.0 372.0, 820 372.0" fill="none" stroke="#1565C0" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 860 330 C 840.0 330, 840.0 405.0, 820 405.0" fill="none" stroke="#1565C0" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 860 330 C 840.0 330, 840.0 438.0, 820 438.0" fill="none" stroke="#1565C0" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 860 330 C 840.0 330, 840.0 471.0, 820 471.0" fill="none" stroke="#1565C0" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 860 330 C 840.0 330, 840.0 504.0, 820 504.0" fill="none" stroke="#1565C0" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 1150 665 C 1130.0 665, 1130.0 564, 1110 564" fill="none" stroke="#6A1B9A" stroke-width="3.5" stroke-opacity="0.75"/>
+<path d="M 860 564 C 840.0 564, 840.0 606.0, 820 606.0" fill="none" stroke="#6A1B9A" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 860 564 C 840.0 564, 840.0 639.0, 820 639.0" fill="none" stroke="#6A1B9A" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 860 564 C 840.0 564, 840.0 672.0, 820 672.0" fill="none" stroke="#6A1B9A" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 860 564 C 840.0 564, 840.0 705.0, 820 705.0" fill="none" stroke="#6A1B9A" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 860 564 C 840.0 564, 840.0 738.0, 820 738.0" fill="none" stroke="#6A1B9A" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 1150 665 C 1130.0 665, 1130.0 798, 1110 798" fill="none" stroke="#E65100" stroke-width="3.5" stroke-opacity="0.75"/>
+<path d="M 860 798 C 840.0 798, 840.0 840.0, 820 840.0" fill="none" stroke="#E65100" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 860 798 C 840.0 798, 840.0 873.0, 820 873.0" fill="none" stroke="#E65100" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 860 798 C 840.0 798, 840.0 906.0, 820 906.0" fill="none" stroke="#E65100" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 860 798 C 840.0 798, 840.0 939.0, 820 939.0" fill="none" stroke="#E65100" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 860 798 C 840.0 798, 840.0 972.0, 820 972.0" fill="none" stroke="#E65100" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 1150 665 C 1130.0 665, 1130.0 1032, 1110 1032" fill="none" stroke="#00838F" stroke-width="3.5" stroke-opacity="0.75"/>
+<path d="M 860 1032 C 840.0 1032, 840.0 1074.0, 820 1074.0" fill="none" stroke="#00838F" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 860 1032 C 840.0 1032, 840.0 1107.0, 820 1107.0" fill="none" stroke="#00838F" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 860 1032 C 840.0 1032, 840.0 1140.0, 820 1140.0" fill="none" stroke="#00838F" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 860 1032 C 840.0 1032, 840.0 1173.0, 820 1173.0" fill="none" stroke="#00838F" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 860 1032 C 840.0 1032, 840.0 1206.0, 820 1206.0" fill="none" stroke="#00838F" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 1450 665 C 1470.0 665, 1470.0 80, 1490 80" fill="none" stroke="#AD1457" stroke-width="3.5" stroke-opacity="0.75"/>
+<path d="M 1740 80 C 1760.0 80, 1760.0 122.0, 1780 122.0" fill="none" stroke="#AD1457" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 1740 80 C 1760.0 80, 1760.0 155.0, 1780 155.0" fill="none" stroke="#AD1457" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 1740 80 C 1760.0 80, 1760.0 188.0, 1780 188.0" fill="none" stroke="#AD1457" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 1740 80 C 1760.0 80, 1760.0 221.0, 1780 221.0" fill="none" stroke="#AD1457" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 1740 80 C 1760.0 80, 1760.0 254.0, 1780 254.0" fill="none" stroke="#AD1457" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 1450 665 C 1470.0 665, 1470.0 314, 1490 314" fill="none" stroke="#4E342E" stroke-width="3.5" stroke-opacity="0.75"/>
+<path d="M 1740 314 C 1760.0 314, 1760.0 356.0, 1780 356.0" fill="none" stroke="#4E342E" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 1740 314 C 1760.0 314, 1760.0 389.0, 1780 389.0" fill="none" stroke="#4E342E" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 1740 314 C 1760.0 314, 1760.0 422.0, 1780 422.0" fill="none" stroke="#4E342E" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 1740 314 C 1760.0 314, 1760.0 455.0, 1780 455.0" fill="none" stroke="#4E342E" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 1740 314 C 1760.0 314, 1760.0 488.0, 1780 488.0" fill="none" stroke="#4E342E" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 1450 665 C 1470.0 665, 1470.0 548, 1490 548" fill="none" stroke="#37474F" stroke-width="3.5" stroke-opacity="0.75"/>
+<path d="M 1740 548 C 1760.0 548, 1760.0 590.0, 1780 590.0" fill="none" stroke="#37474F" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 1740 548 C 1760.0 548, 1760.0 623.0, 1780 623.0" fill="none" stroke="#37474F" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 1740 548 C 1760.0 548, 1760.0 656.0, 1780 656.0" fill="none" stroke="#37474F" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 1740 548 C 1760.0 548, 1760.0 689.0, 1780 689.0" fill="none" stroke="#37474F" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 1740 548 C 1760.0 548, 1760.0 722.0, 1780 722.0" fill="none" stroke="#37474F" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 1450 665 C 1470.0 665, 1470.0 782, 1490 782" fill="none" stroke="#F9A825" stroke-width="3.5" stroke-opacity="0.75"/>
+<path d="M 1740 782 C 1760.0 782, 1760.0 824.0, 1780 824.0" fill="none" stroke="#F9A825" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 1740 782 C 1760.0 782, 1760.0 857.0, 1780 857.0" fill="none" stroke="#F9A825" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 1740 782 C 1760.0 782, 1760.0 890.0, 1780 890.0" fill="none" stroke="#F9A825" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 1740 782 C 1760.0 782, 1760.0 923.0, 1780 923.0" fill="none" stroke="#F9A825" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 1740 782 C 1760.0 782, 1760.0 956.0, 1780 956.0" fill="none" stroke="#F9A825" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 1740 782 C 1760.0 782, 1760.0 989.0, 1780 989.0" fill="none" stroke="#F9A825" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 1740 782 C 1760.0 782, 1760.0 1022.0, 1780 1022.0" fill="none" stroke="#F9A825" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 1450 665 C 1470.0 665, 1470.0 1082, 1490 1082" fill="none" stroke="#B71C1C" stroke-width="3.5" stroke-opacity="0.75"/>
+<path d="M 1740 1082 C 1760.0 1082, 1760.0 1124.0, 1780 1124.0" fill="none" stroke="#B71C1C" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 1740 1082 C 1760.0 1082, 1760.0 1157.0, 1780 1157.0" fill="none" stroke="#B71C1C" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 1740 1082 C 1760.0 1082, 1760.0 1190.0, 1780 1190.0" fill="none" stroke="#B71C1C" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 1740 1082 C 1760.0 1082, 1760.0 1223.0, 1780 1223.0" fill="none" stroke="#B71C1C" stroke-width="1.8" stroke-opacity="0.55"/>
+<path d="M 1740 1082 C 1760.0 1082, 1760.0 1256.0, 1780 1256.0" fill="none" stroke="#B71C1C" stroke-width="1.8" stroke-opacity="0.55"/>
+<rect x="1150" y="613" width="300" height="104" rx="22" fill="url(#cgrad)" filter="url(#shadow)"/>
+<text x="1300" y="653" text-anchor="middle" font-size="34" font-weight="800" fill="#fff">CK2Droid</text>
+<text x="1300" y="683" text-anchor="middle" font-size="14" fill="#D7F5D9">Crusader Kings II</text>
+<text x="1300" y="703" text-anchor="middle" font-size="14" fill="#D7F5D9">→ Android ARM64</text>
+<rect x="860" y="109" width="250" height="40" rx="10" fill="#2E7D32" filter="url(#shadow)"/>
+<text x="985.0" y="135" text-anchor="middle" font-size="16.5" font-weight="700" fill="#fff">1. Tujuan &amp; Batasan</text>
+<rect x="180" y="157" width="640" height="28" rx="7" fill="#ffffff" stroke="#2E7D32" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="196" cy="171.0" r="4" fill="#2E7D32"/>
+<text x="208" y="176" font-size="14.5" fill="#1c1c1c">Jalankan CK2 Linux x86_64 di Android ARM64, tanpa root</text>
+<rect x="180" y="190" width="640" height="28" rx="7" fill="#ffffff" stroke="#2E7D32" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="196" cy="204.0" r="4" fill="#2E7D32"/>
+<text x="208" y="209" font-size="14.5" fill="#1c1c1c">Pengguna menyediakan file game sendiri (tidak didistribusikan)</text>
+<rect x="180" y="223" width="640" height="28" rx="7" fill="#ffffff" stroke="#2E7D32" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="196" cy="237.0" r="4" fill="#2E7D32"/>
+<text x="208" y="242" font-size="14.5" fill="#1c1c1c">Target akhir: main menu → in-game → save → mod</text>
+<rect x="180" y="256" width="640" height="28" rx="7" fill="#ffffff" stroke="#2E7D32" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="196" cy="270.0" r="4" fill="#2E7D32"/>
+<text x="208" y="275" font-size="14.5" fill="#1c1c1c">Non-goal: versi Windows/DX9 (butuh Wine, jauh lebih berat)</text>
+<rect x="860" y="310" width="250" height="40" rx="10" fill="#1565C0" filter="url(#shadow)"/>
+<text x="985.0" y="336" text-anchor="middle" font-size="16.5" font-weight="700" fill="#fff">2. Riset Awal</text>
+<rect x="180" y="358" width="640" height="28" rx="7" fill="#ffffff" stroke="#1565C0" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="196" cy="372.0" r="4" fill="#1565C0"/>
+<text x="208" y="377" font-size="14.5" fill="#1c1c1c">CK2 Steam appid 203770 — build Linux x64 (Ubuntu 16.04)</text>
+<rect x="180" y="391" width="640" height="28" rx="7" fill="#ffffff" stroke="#1565C0" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="196" cy="405.0" r="4" fill="#1565C0"/>
+<text x="208" y="410" font-size="14.5" fill="#1c1c1c">Binary ELF x86_64: ck2 / ck2.bin + libsteam_api.so</text>
+<rect x="180" y="424" width="640" height="28" rx="7" fill="#ffffff" stroke="#1565C0" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="196" cy="438.0" r="4" fill="#1565C0"/>
+<text x="208" y="443" font-size="14.5" fill="#1c1c1c">Cek deps: readelf -d, ldd (SDL2, GL 2.1, OpenAL/FMod, curl)</text>
+<rect x="180" y="457" width="640" height="28" rx="7" fill="#ffffff" stroke="#1565C0" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="196" cy="471.0" r="4" fill="#1565C0"/>
+<text x="208" y="476" font-size="14.5" fill="#1c1c1c">Uji dulu di PC (box64 native) &amp; Termux sebelum masuk Android</text>
+<rect x="180" y="490" width="640" height="28" rx="7" fill="#ffffff" stroke="#1565C0" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="196" cy="504.0" r="4" fill="#1565C0"/>
+<text x="208" y="509" font-size="14.5" fill="#1c1c1c">Cek DRM Steam / mode offline / stub steam_api</text>
+<rect x="860" y="544" width="250" height="40" rx="10" fill="#6A1B9A" filter="url(#shadow)"/>
+<text x="985.0" y="570" text-anchor="middle" font-size="16.5" font-weight="700" fill="#fff">3. Runtime Inti (box64)</text>
+<rect x="180" y="592" width="640" height="28" rx="7" fill="#ffffff" stroke="#6A1B9A" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="196" cy="606.0" r="4" fill="#6A1B9A"/>
+<text x="208" y="611" font-size="14.5" fill="#1c1c1c">box64 dynarec ARM64 + interpreter fallback</text>
+<rect x="180" y="625" width="640" height="28" rx="7" fill="#ffffff" stroke="#6A1B9A" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="196" cy="639.0" r="4" fill="#6A1B9A"/>
+<text x="208" y="644" font-size="14.5" fill="#1c1c1c">Cross-compile di CI: -DANDROID=1 → libbox64.so</text>
+<rect x="180" y="658" width="640" height="28" rx="7" fill="#ffffff" stroke="#6A1B9A" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="196" cy="672.0" r="4" fill="#6A1B9A"/>
+<text x="208" y="677" font-size="14.5" fill="#1c1c1c">useLegacyPackaging=true → executable di nativeLibraryDir (lolos W^X)</text>
+<rect x="180" y="691" width="640" height="28" rx="7" fill="#ffffff" stroke="#6A1B9A" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="196" cy="705.0" r="4" fill="#6A1B9A"/>
+<text x="208" y="710" font-size="14.5" fill="#1c1c1c">Shim syscall/path + loader lib x86_64 (ala rdglibc)</text>
+<rect x="180" y="724" width="640" height="28" rx="7" fill="#ffffff" stroke="#6A1B9A" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="196" cy="738.0" r="4" fill="#6A1B9A"/>
+<text x="208" y="743" font-size="14.5" fill="#1c1c1c">Opsi performa: BOX64_DYNAREC_*, strongmem, safe flags</text>
+<rect x="860" y="778" width="250" height="40" rx="10" fill="#E65100" filter="url(#shadow)"/>
+<text x="985.0" y="804" text-anchor="middle" font-size="16.5" font-weight="700" fill="#fff">4. Grafis &amp; Display</text>
+<rect x="180" y="826" width="640" height="28" rx="7" fill="#ffffff" stroke="#E65100" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="196" cy="840.0" r="4" fill="#E65100"/>
+<text x="208" y="845" font-size="14.5" fill="#1c1c1c">Mini X server in-process (protokol X11, xconnector)</text>
+<rect x="180" y="859" width="640" height="28" rx="7" fill="#ffffff" stroke="#E65100" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="196" cy="873.0" r="4" fill="#E65100"/>
+<text x="208" y="878" font-size="14.5" fill="#1c1c1c">SDL2 (x86_64, wrapped) → driver video x11</text>
+<rect x="180" y="892" width="640" height="28" rx="7" fill="#ffffff" stroke="#E65100" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="196" cy="906.0" r="4" fill="#E65100"/>
+<text x="208" y="911" font-size="14.5" fill="#1c1c1c">gl4es: OpenGL 2.1 → GLES 2/3 + konversi GLSL shader</text>
+<rect x="180" y="925" width="640" height="28" rx="7" fill="#ffffff" stroke="#E65100" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="196" cy="939.0" r="4" fill="#E65100"/>
+<text x="208" y="944" font-size="14.5" fill="#1c1c1c">Alternatif jika shader gagal: Zink + Turnip (Vulkan)</text>
+<rect x="180" y="958" width="640" height="28" rx="7" fill="#ffffff" stroke="#E65100" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="196" cy="972.0" r="4" fill="#E65100"/>
+<text x="208" y="977" font-size="14.5" fill="#1c1c1c">Resolusi internal 960x540 + upscale, FPS cap</text>
+<rect x="860" y="1012" width="250" height="40" rx="10" fill="#00838F" filter="url(#shadow)"/>
+<text x="985.0" y="1038" text-anchor="middle" font-size="16.5" font-weight="700" fill="#fff">5. Audio &amp; Input</text>
+<rect x="180" y="1060" width="640" height="28" rx="7" fill="#ffffff" stroke="#00838F" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="196" cy="1074.0" r="4" fill="#00838F"/>
+<text x="208" y="1079" font-size="14.5" fill="#1c1c1c">Audio: OpenAL/SDL → AAudio / OpenSL ES (shim)</text>
+<rect x="180" y="1093" width="640" height="28" rx="7" fill="#ffffff" stroke="#00838F" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="196" cy="1107.0" r="4" fill="#00838F"/>
+<text x="208" y="1112" font-size="14.5" fill="#1c1c1c">Touch → mouse: klik kiri, klik kanan, drag, wheel</text>
+<rect x="180" y="1126" width="640" height="28" rx="7" fill="#ffffff" stroke="#00838F" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="196" cy="1140.0" r="4" fill="#00838F"/>
+<text x="208" y="1145" font-size="14.5" fill="#1c1c1c">Overlay kontrol: edit posisi, ukuran, opacity, snap grid</text>
+<rect x="180" y="1159" width="640" height="28" rx="7" fill="#ffffff" stroke="#00838F" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="196" cy="1173.0" r="4" fill="#00838F"/>
+<text x="208" y="1178" font-size="14.5" fill="#1c1c1c">Keyboard virtual untuk nama karakter + gamepad</text>
+<rect x="180" y="1192" width="640" height="28" rx="7" fill="#ffffff" stroke="#00838F" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="196" cy="1206.0" r="4" fill="#00838F"/>
+<text x="208" y="1211" font-size="14.5" fill="#1c1c1c">Getaran (haptics) opsional</text>
+<rect x="1490" y="60" width="250" height="40" rx="10" fill="#AD1457" filter="url(#shadow)"/>
+<text x="1615.0" y="86" text-anchor="middle" font-size="16.5" font-weight="700" fill="#fff">6. Aplikasi Android</text>
+<rect x="1780" y="108" width="640" height="28" rx="7" fill="#ffffff" stroke="#AD1457" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="1796" cy="122.0" r="4" fill="#AD1457"/>
+<text x="1808" y="127" font-size="14.5" fill="#1c1c1c">Onboarding + gerbang izin &quot;Akses semua file&quot;</text>
+<rect x="1780" y="141" width="640" height="28" rx="7" fill="#ffffff" stroke="#AD1457" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="1796" cy="155.0" r="4" fill="#AD1457"/>
+<text x="1808" y="160" font-size="14.5" fill="#1c1c1c">Pemilih folder game via SAF (resolvePath → path nyata)</text>
+<rect x="1780" y="174" width="640" height="28" rx="7" fill="#ffffff" stroke="#AD1457" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="1796" cy="188.0" r="4" fill="#AD1457"/>
+<text x="1808" y="193" font-size="14.5" fill="#1c1c1c">Verifikasi file: ck2 ELF, common/, game/, dlc/</text>
+<rect x="1780" y="207" width="640" height="28" rx="7" fill="#ffffff" stroke="#AD1457" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="1796" cy="221.0" r="4" fill="#AD1457"/>
+<text x="1808" y="226" font-size="14.5" fill="#1c1c1c">Pengaturan per-instance (resolusi, kontrol, renderer)</text>
+<rect x="1780" y="240" width="640" height="28" rx="7" fill="#ffffff" stroke="#AD1457" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="1796" cy="254.0" r="4" fill="#AD1457"/>
+<text x="1808" y="259" font-size="14.5" fill="#1c1c1c">Foreground service + wake lock, log &amp; bug report</text>
+<rect x="1490" y="294" width="250" height="40" rx="10" fill="#4E342E" filter="url(#shadow)"/>
+<text x="1615.0" y="320" text-anchor="middle" font-size="16.5" font-weight="700" fill="#fff">7. Filesystem &amp; Save</text>
+<rect x="1780" y="342" width="640" height="28" rx="7" fill="#ffffff" stroke="#4E342E" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="1796" cy="356.0" r="4" fill="#4E342E"/>
+<text x="1808" y="361" font-size="14.5" fill="#1c1c1c">Petakan folder SAF ke path POSIX yang dilihat ck2</text>
+<rect x="1780" y="375" width="640" height="28" rx="7" fill="#ffffff" stroke="#4E342E" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="1796" cy="389.0" r="4" fill="#4E342E"/>
+<text x="1808" y="394" font-size="14.5" fill="#1c1c1c">HOME palsu: ~/.paradox, Documents/Paradox Interactive</text>
+<rect x="1780" y="408" width="640" height="28" rx="7" fill="#ffffff" stroke="#4E342E" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="1796" cy="422.0" r="4" fill="#4E342E"/>
+<text x="1808" y="427" font-size="14.5" fill="#1c1c1c">Saves &amp; mods harus bisa diakses/di-export pengguna</text>
+<rect x="1780" y="441" width="640" height="28" rx="7" fill="#ffffff" stroke="#4E342E" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="1796" cy="455.0" r="4" fill="#4E342E"/>
+<text x="1808" y="460" font-size="14.5" fill="#1c1c1c">Symlink atau proot bind mount bila perlu</text>
+<rect x="1780" y="474" width="640" height="28" rx="7" fill="#ffffff" stroke="#4E342E" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="1796" cy="488.0" r="4" fill="#4E342E"/>
+<text x="1808" y="493" font-size="14.5" fill="#1c1c1c">Cek lokasi save: Documents/Paradox Interactive/Crusader Kings II</text>
+<rect x="1490" y="528" width="250" height="40" rx="10" fill="#37474F" filter="url(#shadow)"/>
+<text x="1615.0" y="554" text-anchor="middle" font-size="16.5" font-weight="700" fill="#fff">8. Build &amp; CI</text>
+<rect x="1780" y="576" width="640" height="28" rx="7" fill="#ffffff" stroke="#37474F" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="1796" cy="590.0" r="4" fill="#37474F"/>
+<text x="1808" y="595" font-size="14.5" fill="#1c1c1c">GitHub Actions: NDK + CMake + Gradle</text>
+<rect x="1780" y="609" width="640" height="28" rx="7" fill="#ffffff" stroke="#37474F" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="1796" cy="623.0" r="4" fill="#37474F"/>
+<text x="1808" y="628" font-size="14.5" fill="#1c1c1c">Cross-compile box64 / gl4es / SDL2 / xserver (cache)</text>
+<rect x="1780" y="642" width="640" height="28" rx="7" fill="#ffffff" stroke="#37474F" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="1796" cy="656.0" r="4" fill="#37474F"/>
+<text x="1808" y="661" font-size="14.5" fill="#1c1c1c">APK debug → GitHub Releases otomatis</text>
+<rect x="1780" y="675" width="640" height="28" rx="7" fill="#ffffff" stroke="#37474F" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="1796" cy="689.0" r="4" fill="#37474F"/>
+<text x="1808" y="694" font-size="14.5" fill="#1c1c1c">Catatan: debug keystore baru tiap CI → uninstall dulu</text>
+<rect x="1780" y="708" width="640" height="28" rx="7" fill="#ffffff" stroke="#37474F" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="1796" cy="722.0" r="4" fill="#37474F"/>
+<text x="1808" y="727" font-size="14.5" fill="#1c1c1c">Versi: v0.1.0-scaffold → v0.2.0-alpha …</text>
+<rect x="1490" y="762" width="250" height="40" rx="10" fill="#F9A825" filter="url(#shadow)"/>
+<text x="1615.0" y="788" text-anchor="middle" font-size="16.5" font-weight="700" fill="#fff">9. Milestone</text>
+<rect x="1780" y="810" width="640" height="28" rx="7" fill="#ffffff" stroke="#F9A825" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="1796" cy="824.0" r="4" fill="#F9A825"/>
+<text x="1808" y="829" font-size="14.5" fill="#1c1c1c">M0  Riset deps + uji box64 di desktop/Termux</text>
+<rect x="1780" y="843" width="640" height="28" rx="7" fill="#ffffff" stroke="#F9A825" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="1796" cy="857.0" r="4" fill="#F9A825"/>
+<text x="1808" y="862" font-size="14.5" fill="#1c1c1c">M1  Scaffold Android + CI + APK rilis pertama</text>
+<rect x="1780" y="876" width="640" height="28" rx="7" fill="#ffffff" stroke="#F9A825" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="1796" cy="890.0" r="4" fill="#F9A825"/>
+<text x="1808" y="895" font-size="14.5" fill="#1c1c1c">M2  box64 jalan: --version + hello x86_64</text>
+<rect x="1780" y="909" width="640" height="28" rx="7" fill="#ffffff" stroke="#F9A825" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="1796" cy="923.0" r="4" fill="#F9A825"/>
+<text x="1808" y="928" font-size="14.5" fill="#1c1c1c">M3  X server + SDL2 + gl4es: jendela/GE tampil</text>
+<rect x="1780" y="942" width="640" height="28" rx="7" fill="#ffffff" stroke="#F9A825" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="1796" cy="956.0" r="4" fill="#F9A825"/>
+<text x="1808" y="961" font-size="14.5" fill="#1c1c1c">M4  CK2 sampai main menu</text>
+<rect x="1780" y="975" width="640" height="28" rx="7" fill="#ffffff" stroke="#F9A825" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="1796" cy="989.0" r="4" fill="#F9A825"/>
+<text x="1808" y="994" font-size="14.5" fill="#1c1c1c">M5  In-game + save + mod</text>
+<rect x="1780" y="1008" width="640" height="28" rx="7" fill="#ffffff" stroke="#F9A825" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="1796" cy="1022.0" r="4" fill="#F9A825"/>
+<text x="1808" y="1027" font-size="14.5" fill="#1c1c1c">M6  Polish: kontrol, audio, performa</text>
+<rect x="1490" y="1062" width="250" height="40" rx="10" fill="#B71C1C" filter="url(#shadow)"/>
+<text x="1615.0" y="1088" text-anchor="middle" font-size="16.5" font-weight="700" fill="#fff">10. Risiko &amp; Lisensi</text>
+<rect x="1780" y="1110" width="640" height="28" rx="7" fill="#ffffff" stroke="#B71C1C" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="1796" cy="1124.0" r="4" fill="#B71C1C"/>
+<text x="1808" y="1129" font-size="14.5" fill="#1c1c1c">gl4es mungkin kurang dukung shader CK2 → siapkan jalur Zink</text>
+<rect x="1780" y="1143" width="640" height="28" rx="7" fill="#ffffff" stroke="#B71C1C" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="1796" cy="1157.0" r="4" fill="#B71C1C"/>
+<text x="1808" y="1162" font-size="14.5" fill="#1c1c1c">CK2 sangat CPU-bound (simulasi harian) → flagship lebih aman</text>
+<rect x="1780" y="1176" width="640" height="28" rx="7" fill="#ffffff" stroke="#B71C1C" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="1796" cy="1190.0" r="4" fill="#B71C1C"/>
+<text x="1808" y="1195" font-size="14.5" fill="#1c1c1c">Butuh RAM 4 GB+ dan storage ~3 GB (game + DLC)</text>
+<rect x="1780" y="1209" width="640" height="28" rx="7" fill="#ffffff" stroke="#B71C1C" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="1796" cy="1223.0" r="4" fill="#B71C1C"/>
+<text x="1808" y="1228" font-size="14.5" fill="#1c1c1c">box64 MIT, gl4es MIT, SDL2 zlib, xserver LGPL — app tetap milik kita</text>
+<rect x="1780" y="1242" width="640" height="28" rx="7" fill="#ffffff" stroke="#B71C1C" stroke-width="1.4" stroke-opacity="0.55" fill-opacity="0.96"/>
+<circle cx="1796" cy="1256.0" r="4" fill="#B71C1C"/>
+<text x="1808" y="1261" font-size="14.5" fill="#1c1c1c">Tidak boleh membundel file game / DLC berlisensi</text>
+</svg>

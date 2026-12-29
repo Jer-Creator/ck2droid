@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CK2Droid</string>
+    <string name="app_tagline">Crusader Kings II di Android</string>
+
+    <string name="pick_folder">Pilih Folder CK2</string>
+    <string name="play">▶  Mainkan</string>
+    <string name="settings">⚙  Pengaturan</string>
+    <string name="open_gamedata">Folder Game</string>
+    <string name="verify">Verifikasi</string>
+
+    <string name="status_searching">Mencari instalasi CK2…</string>
+    <string name="config_title">Konfigurasi Saat Ini</string>
+
+    <string name="settings_title">Pengaturan CK2Droid</string>
+    <string name="renderer">Renderer</string>
+    <string name="box64_preset">Preset Box64</string>
+    <string name="resolution">Resolusi</string>
+    <string name="fps_limit">Batas FPS</string>
+    <string name="vsync">VSync</string>
+    <string name="audio">Audio</string>
+    <string name="zink">Zink (OpenGL via Vulkan)</string>
+    <string name="save">Simpan</string>
+</resources>

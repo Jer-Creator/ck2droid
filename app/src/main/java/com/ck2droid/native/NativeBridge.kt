@@ -1,0 +1,111 @@
+package com.ck2droid.native
+
+/**
+ * JNI bridge ke native C++ untuk menjalankan CK2 (Linux x86_64) via Box64.
+ *
+ * libck2droid.so = JNI bridge (selalu ada di APK).
+ * libbox64.so / libSDL2.so = runtime opsional (ditambahkan di M2/M3);
+ * bila belum ada, app tetap jalan dan UI tetap berfungsi.
+ */
+object NativeBridge {
+
+    private var initialized = false
+
+    /** true bila libbox64.so berhasil dimuat — syarat game bisa dijalankan. */
+    var box64Loaded: Boolean = false
+        private set
+
+    var lastError: String = ""
+        private set
+
+    @JvmStatic
+    fun init(filesDir: String, cacheDir: String): Boolean {
+        if (initialized) return true
+
+        try {
+            System.loadLibrary("c++_shared")
+            System.loadLibrary("ck2droid")
+        } catch (e: UnsatisfiedLinkError) {
+            lastError = "libck2droid gagal dimuat: ${e.message}"
+            android.util.Log.e("NativeBridge", lastError)
+            return false
+        }
+
+        for (lib in listOf("SDL2", "box64")) {
+            try {
+                System.loadLibrary(lib)
+                if (lib == "box64") box64Loaded = true
+            } catch (e: UnsatisfiedLinkError) {
+                android.util.Log.w("NativeBridge", "$lib belum ada (opsional): ${e.message}")
+            }
+        }
+
+        initialized = try {
+            nInit(filesDir, cacheDir)
+        } catch (t: Throwable) {
+            lastError = t.message ?: "nInit() gagal"
+            false
+        }
+        return initialized
+    }
+
+    fun isInitialized(): Boolean = initialized
+
+    // ─── Environment / Box64 ───
+    external fun setBox64Env(envJson: String): Boolean
+    external fun testBox64(): Boolean
+    external fun getBox64Version(): String
+
+    // ─── Game Launch ───
+    external fun launchCk2(
+        executablePath: String,
+        workingDir: String,
+        renderer: Int,
+        resolution: String,
+        fullscreen: Boolean,
+        extraArgs: String,
+        envJson: String
+    ): Int
+
+    external fun stopCk2(pid: Int, force: Boolean): Boolean
+    external fun isCk2Running(pid: Int): Boolean
+    external fun getCk2Pid(): Int
+
+    // ─── Runtime info ───
+    external fun readFpsFromSharedMemory(): Int
+    external fun readMemoryUsageMb(pid: Int): Int
+    external fun getCurrentScene(): Int
+    external fun getLastError(): String
+
+    // ─── Input (SDL2 injection, dipakai penuh di M3+) ───
+    external fun initSDL2(width: Int, height: Int): Boolean
+    external fun destroySDL2()
+    external fun sendTouchEvent(pointerId: Int, action: Int, x: Float, y: Float, pressure: Float): Boolean
+    external fun sendKeyEvent(vkey: Int, pressed: Boolean): Boolean
+    external fun sendMouseEvent(action: Int, x: Float, y: Float, button: Int): Boolean
+    external fun sendScrollEvent(delta: Int): Boolean
+    external fun sendAxisEvent(axis: Int, value: Float): Boolean
+
+    // ─── Graphics ───
+    external fun attachSurface(surface: android.view.Surface): Boolean
+    external fun detachSurface()
+    external fun setResolution(width: Int, height: Int): Boolean
+
+    // ─── System ───
+    private external fun nInit(filesDir: String, cacheDir: String): Boolean
+    external fun shutdown(): Boolean
+
+    // ─── Konstanta ───
+    const val TOUCH_DOWN = 0
+    const val TOUCH_UP = 1
+    const val TOUCH_MOVE = 2
+    const val MOUSE_DOWN = 0
+    const val MOUSE_UP = 1
+    const val MOUSE_MOVE = 2
+
+    const val RENDERER_GL4ES = 0
+    const val RENDERER_ZINK = 1
+    const val RENDERER_VULKAN = 1   // alias
+    const val RENDERER_OPENGL = 1
+    const val RENDERER_GLES = 0
+}

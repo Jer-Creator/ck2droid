@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Aksen brand: emas medieval di atas perkamen -->
+    <color name="ck2_primary">#8A6D1F</color>
+    <color name="ck2_on_primary">#FFFFFF</color>
+    <color name="ck2_primary_container">#F5E3A8</color>
+    <color name="ck2_on_primary_container">#2B1F00</color>
+
+    <!-- Skema Material 3 terang — perkamen & batu -->
+    <color name="md_theme_secondary">#6B5F3F</color>
+    <color name="md_theme_onSecondary">#FFFFFF</color>
+    <color name="md_theme_secondaryContainer">#F3E2BC</color>
+    <color name="md_theme_onSecondaryContainer">#231B04</color>
+    <color name="md_theme_tertiary">#7A3A34</color>
+    <color name="md_theme_onTertiary">#FFFFFF</color>
+    <color name="md_theme_tertiaryContainer">#FFDAD5</color>
+    <color name="md_theme_onTertiaryContainer">#2D0A07</color>
+    <color name="md_theme_error">#BA1A1A</color>
+    <color name="md_theme_onError">#FFFFFF</color>
+    <color name="md_theme_errorContainer">#FFDAD6</color>
+    <color name="md_theme_onErrorContainer">#410002</color>
+    <color name="md_theme_background">#FAF6EC</color>
+    <color name="md_theme_onBackground">#1F1B10</color>
+    <color name="md_theme_surface">#FAF6EC</color>
+    <color name="md_theme_onSurface">#1F1B10</color>
+    <color name="md_theme_surfaceVariant">#E7E0CF</color>
+    <color name="md_theme_onSurfaceVariant">#4A4537</color>
+    <color name="md_theme_outline">#7C7665</color>
+    <color name="md_theme_outlineVariant">#CDC6B4</color>
+    <color name="md_theme_inverseSurface">#332F24</color>
+    <color name="md_theme_inverseOnSurface">#F7F1E4</color>
+    <color name="md_theme_inversePrimary">#E2C25A</color>
+    <color name="md_theme_surfaceDim">#DDD8C8</color>
+    <color name="md_theme_surfaceBright">#FAF6EC</color>
+    <color name="md_theme_surfaceContainerLowest">#FFFFFF</color>
+    <color name="md_theme_surfaceContainerLow">#F4EFE2</color>
+    <color name="md_theme_surfaceContainer">#EFE9DC</color>
+    <color name="md_theme_surfaceContainerHigh">#E9E3D5</color>
+    <color name="md_theme_surfaceContainerHighest">#E3DDCF</color>
+</resources>

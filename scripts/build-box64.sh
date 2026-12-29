@@ -49,7 +49,7 @@ fi
 #    dgettext, __strtof_l, __assert_fail, ...) → R_X86_64_JUMP_SLOT gagal,
 #    lib tidak bisa dimuat. Patch ini menambah implementasi my_* + entri GOM/GOWM.
 GLIBC_PATCH="scripts/patches/box64-android-glibc-compat.patch"
-if [ -f "$GLIBC_PATCH" ] && ! grep -q 'Android: glibc-compat symbols' "$SRC/src/wrapped/wrappedlibc_private.h"; then
+if [ -f "$GLIBC_PATCH" ] && ! grep -q 'GOM(__errno_location' "$SRC/src/wrapped/wrappedlibc_private.h"; then
   echo "==> Patch box64 (glibc-compat shims untuk bionic)"
   git -C "$SRC" apply --whitespace=nowarn "$(pwd)/$GLIBC_PATCH" 2>/dev/null \
     || patch -p1 -d "$SRC" -i "$(pwd)/$GLIBC_PATCH"

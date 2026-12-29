@@ -432,11 +432,18 @@ class MainActivity : AppCompatActivity() {
         val logFile = File(File(filesDir, "logs").apply { mkdirs() }, fileName)
         try { logFile.writeText(full) } catch (_: Exception) {}
         val shown = if (body.length > 6000)
-            body.take(1500) + "\n… (${body.length - 4500} karakter dilewati — pakai Salin untuk log lengkap) …\n" + body.takeLast(3000)
+            body.take(1000) + "\n… (${body.length - 6000} karakter dilewati — pakai Salin untuk log lengkap) …\n" + body.takeLast(5000)
         else body
+        // Ringkasan khusus diagnostik file: semua baris [CK2OPEN] (open/fopen guest) — 40 terakhir
+        val openLines = body.lines().filter { it.contains("[CK2OPEN]") }
+        val openSection = when {
+            openLines.isEmpty() -> ""
+            openLines.size > 40 -> "\n\n[CK2OPEN ${openLines.size} baris — 40 terakhir]\n" + openLines.takeLast(40).joinToString("\n")
+            else -> "\n\n[CK2OPEN ${openLines.size} baris]\n" + openLines.joinToString("\n")
+        }
         androidx.appcompat.app.AlertDialog.Builder(this@MainActivity)
             .setTitle(title)
-            .setMessage(header + "\n" + shown + "\n\nLog lengkap: " + logFile.absolutePath)
+            .setMessage(header + "\n" + openSection + "\n\n" + shown + "\n\nLog lengkap: " + logFile.absolutePath)
             .setPositiveButton("Salin") { _, _ ->
                 val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 cm.setPrimaryClip(ClipData.newPlainText("CK2Droid log", full))

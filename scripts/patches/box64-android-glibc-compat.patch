@@ -1,9 +1,44 @@
 --- a/src/wrapped/wrappedlibc.c
 +++ b/src/wrapped/wrappedlibc.c
-@@ -5056,4 +5056,317 @@
+@@ -2382,6 +2382,7 @@
+     }
+ 
+     int ret = open(pathname, flags, mode);
++    fprintf(stderr, "[CK2OPEN] open(%s, 0x%x) = %d %s\n", (const char*)pathname, (unsigned)flags, ret, (ret<0)?strerror(errno):"");
+     return ret;
+ }
+ EXPORT int32_t my___open(x64emu_t* emu, void* pathname, int32_t flags, uint32_t mode) __attribute__((alias("my_open")));
+@@ -2505,7 +2506,11 @@
+         return tmp;
+     }
+     #endif
+-    return open64(pathname, flags, mode);
++    {
++        int ckr = open64(pathname, flags, mode);
++        fprintf(stderr, "[CK2OPEN] open64(%s, 0x%x) = %d %s\n", (const char*)pathname, (unsigned)flags, ckr, (ckr<0)?strerror(errno):"");
++        return ckr;
++    }
+ }
+ 
+ EXPORT FILE* my_fopen64(x64emu_t* emu, const char* path, const char* mode)
+@@ -2594,7 +2599,11 @@
+     if(isProcSelf(path, "exe")) {
+         return fopen64(emu->context->fullpath, mode);
+     }
+-    return fopen64(path, mode);
++    {
++        FILE* ckf = fopen64(path, mode);
++        fprintf(stderr, "[CK2OPEN] fopen(%s, %s) = %s\n", path, mode, ckf?"ok":strerror(errno));
++        return ckf;
++    }
+ }
+ EXPORT FILE* my_fopen(x64emu_t* emu, const char* path, const char* mode) __attribute__((alias("my_fopen64")));
+ 
+@@ -5055,5 +5064,318 @@
+ #define CUSTOM_FINI \
      freeMy();       \
      return;     // do not unload...
- 
++
 +/* ────────────────────────────────────────────────────────────────
 + *  Android/glibc compat: symbol glibc yang tidak ada di bionic
 + *
@@ -316,7 +351,7 @@
 +
 +#endif // ANDROID
 +
-+
+ 
  #include "wrappedlib_init.h"
 --- a/src/wrapped/wrappedlibc_private.h
 +++ b/src/wrapped/wrappedlibc_private.h

@@ -1,6 +1,6 @@
 --- a/src/wrapped/wrappedlibc.c
 +++ b/src/wrapped/wrappedlibc.c
-@@ -5056,4 +5056,167 @@
+@@ -5056,4 +5056,275 @@
      freeMy();       \
      return;     // do not unload...
  
@@ -18,6 +18,8 @@
 +#include <time.h>
 +#include <wctype.h>
 +#include <locale.h>
++#include <sys/stat.h>
++#include <sys/socket.h>
 +#include <stdint.h>
 +#include <langinfo.h>
 +
@@ -165,12 +167,130 @@
 +    return strcmp(na, nb);
 +}
 +
++// ── shim tambahan (gelombang 2, dari log ci-22) ──────────────────────────
++typedef struct ck_cookie_s {
++    uintptr_t r, w, s, c;
++    void* cookie;
++} ck_cookie_t;
++
++static int ck_cookie_read(void* p, char* buf, int n)
++{
++    ck_cookie_t* c = (ck_cookie_t*)p;
++    if (!c->r) return -1;
++    return (int)RunFunctionFmt(c->r, "ppL", c->cookie, buf, (uintptr_t)n);
++}
++static int ck_cookie_write(void* p, const char* buf, int n)
++{
++    ck_cookie_t* c = (ck_cookie_t*)p;
++    if (!c->w) return -1;
++    return (int)RunFunctionFmt(c->w, "ppL", c->cookie, (void*)buf, (uintptr_t)n);
++}
++static long long ck_fpos_to_ll(fpos_t f) { long long v = 0; memcpy(&v, &f, sizeof(f) < 8 ? sizeof(f) : 8); return v; }
++static fpos_t ck_fpos_from_ll(long long v) { fpos_t f; memset(&f, 0, sizeof(f)); memcpy(&f, &v, sizeof(f) < 8 ? sizeof(f) : 8); return f; }
++static fpos_t ck_cookie_seek(void* p, fpos_t pos, int whence)
++{
++    ck_cookie_t* c = (ck_cookie_t*)p;
++    if (!c->s) return ck_fpos_from_ll(-1);
++    off64_t off = (off64_t)ck_fpos_to_ll(pos);
++    int r = (int)RunFunctionFmt(c->s, "ppi", c->cookie, &off, whence);
++    if (r) return ck_fpos_from_ll(-1);
++    return ck_fpos_from_ll((long long)off);
++}
++static int ck_cookie_close(void* p)
++{
++    ck_cookie_t* c = (ck_cookie_t*)p;
++    int ret = 0;
++    if (c->c)
++        ret = (int)RunFunctionFmt(c->c, "p", c->cookie);
++    box_free(c);
++    return ret;
++}
++
++// bionic tak punya fopencookie (glibc) → pakai funopen (BSD, ada di bionic)
++EXPORT void* my_fopencookie(x64emu_t* emu, void* cookie, void* mode, void* sp)
++{
++    (void)emu;
++    uintptr_t* s = (uintptr_t*)sp;
++    ck_cookie_t* cc = (ck_cookie_t*)box_calloc(1, sizeof(ck_cookie_t));
++    cc->cookie = cookie;
++    cc->r = s[0]; cc->w = s[1]; cc->s = s[2]; cc->c = s[3];
++    FILE* f = funopen(cc,
++                      s[0] ? ck_cookie_read : NULL,
++                      s[1] ? ck_cookie_write : NULL,
++                      s[2] ? ck_cookie_seek : NULL,
++                      ck_cookie_close);
++    if (!f)
++        box_free(cc);
++    return f;
++}
++
++// ── POSIX shm: /dev/shm tidak ada di Android → pakai $TMPDIR/shm
++static int ck_shm_path(char* out, size_t n, const char* name)
++{
++    if (!name || name[0] != '/') { errno = EINVAL; return -1; }
++    const char* dir = getenv("TMPDIR");
++    if (!dir || !dir[0]) dir = "/tmp";
++    char base[192];
++    snprintf(base, sizeof(base), "%s/shm", dir);
++    mkdir(base, 0770);
++    snprintf(out, n, "%s%s", base, name);
++    return 0;
++}
++EXPORT int32_t my_shm_open(void* name, int32_t oflag, uint32_t mode)
++{
++    char path[256];
++    if (ck_shm_path(path, sizeof(path), (const char*)name)) return -1;
++    return open(path, oflag | O_NOFOLLOW | O_CLOEXEC, (mode_t)mode);
++}
++EXPORT int32_t my_shm_unlink(void* name)
++{
++    char path[256];
++    if (ck_shm_path(path, sizeof(path), (const char*)name)) return -1;
++    return unlink(path);
++}
++
++// ── misc
++EXPORT void* my_textdomain(void* domain) { return domain; }
++EXPORT void my___res_iclose(void* statep, int32_t free_addr) { (void)statep; (void)free_addr; }
++EXPORT int32_t my___sendmmsg(int32_t fd, void* msgvec, uint32_t vlen, int32_t flags)
++{ return sendmmsg(fd, (struct mmsghdr*)msgvec, vlen, flags); }
++EXPORT void* my___xpg_basename(void* path) { return basename((char*)path); }
++EXPORT int32_t my___xpg_strerror_r(int32_t errnum, void* buf, uintptr_t buflen)
++{ return strerror_r(errnum, (char*)buf, buflen); }
++EXPORT int32_t my_name_to_handle_at(int32_t dirfd, void* path, void* handle, void* mount_id, int32_t flags)
++{ (void)dirfd; (void)path; (void)handle; (void)mount_id; (void)flags; errno = ENOSYS; return -1; }
++
++// ── sunrpc (tidak dipakai CK2; stub agar lib nsl/tirpc mau dimuat)
++EXPORT void my_xdr_free(void* proc, void* obj) { (void)proc; (void)obj; }
++EXPORT int32_t my_xdr_string(void* xdrs, void* sp, uint32_t maxsize) { (void)xdrs; (void)sp; (void)maxsize; return 0; }
++EXPORT int32_t my_xdr_void(void) { return 1; }
++EXPORT void my_clnt_pcreateerror(void* msg) { (void)msg; }
++EXPORT int32_t my_get_myaddress(void* x) { (void)x; return 0; }
++EXPORT int32_t my_key_gendes(void* key) { (void)key; return -1; }
++EXPORT int32_t my_key_secretkey_is_set(void) { return 0; }
++EXPORT int32_t my_host2netname(void* name, void* host, void* domain) { (void)name; (void)host; (void)domain; return 0; }
++EXPORT void my_svc_getreq_poll(void* r, int32_t pollretval) { (void)r; (void)pollretval; }
++EXPORT void* my___rpc_thread_svc_pollfd(void) { return NULL; }
++EXPORT void* my___rpc_thread_svc_max_pollfd(void) { return NULL; }
++
 +#endif // ANDROID
 +
  #include "wrappedlib_init.h"
 --- a/src/wrapped/wrappedlibc_private.h
 +++ b/src/wrapped/wrappedlibc_private.h
-@@ -79,8 +79,16 @@
+@@ -53,7 +53,11 @@
+ GOWM(asprintf, iFEppV)
+ GOM(__asprintf_chk, iFEpipV)
+ GO(__assert, vFppi)
++#ifdef ANDROID
++GOM(__assert_fail, vFppup)
++#else
+ GO(__assert_fail, vFppup)
++#endif
+ GO(__assert_perror_fail, vFipup)
+ GOM(atexit, iFEp)
+ GO(atof, dFp)
+@@ -79,8 +83,16 @@
  //GO(bdflush, 
  GOW(bind, iFipu)
  GO(bindresvport, iFip)
@@ -187,7 +307,16 @@
  GOW(brk, iFp)
  //GO(__bsd_getpgrp, 
  GO2(bsd_signal, pFEip, my_signal)
-@@ -196,13 +204,25 @@
+@@ -138,7 +150,7 @@
+ #else
+ //GOM(clnt_broadcast, uFLLLppppp)
+ //GOM(clnt_create, pFpuup)
+-GO(clnt_pcreateerror, vFp)
++GOM(clnt_pcreateerror, vFp)
+ GO(clnt_perrno, vFu)
+ //GOM(clnt_perror, vFpp)
+ //GOM(clntraw_create, pFLL)
+@@ -196,13 +208,25 @@
  #else
  DATA(__ctype_b, 8)
  #endif
@@ -213,7 +342,7 @@
  //DATAB(__curbrk, 
  GO(cuserid, pFp)
  GOM(__cxa_atexit, iFEppp)
-@@ -214,8 +234,16 @@
+@@ -214,8 +238,16 @@
  GO(daemon, iFii)
  DATAB(__daylight, 4)
  DATA(daylight, 4)
@@ -230,7 +359,7 @@
  GOW(dcngettext, pFpppLi)
  //GO(__default_morecore, 
  #ifdef STATICBUILD
-@@ -226,7 +254,11 @@
+@@ -226,7 +258,11 @@
  GO(des_setparity, vFp)
  #endif
  GO(__dgettext, pFpp)
@@ -242,7 +371,7 @@
  GO(difftime, dFll)
  GO(dirfd, iFp)
  GO(dirname, pFp)
-@@ -257,7 +289,11 @@
+@@ -257,7 +293,11 @@
  GO(__dup2, iFii)
  GOW(dup2, iFii)
  GOW(dup3, iFiiO)
@@ -254,7 +383,7 @@
  GOW(duplocale, pFp)
  GO(dysize, iFi)
  GOW(eaccess, iFpi)
-@@ -272,7 +308,11 @@
+@@ -272,7 +312,11 @@
  GO(endfsent, vFv)
  GO(endgrent, vFv)
  GO(endhostent, vFv)
@@ -266,7 +395,7 @@
  GOW(endmntent, iFS)
  GO(endnetent, vFv)
  GO(endnetgrent, vFv)
-@@ -315,7 +355,11 @@
+@@ -315,7 +359,11 @@
  GOW(erand48_r, iFppp)
  GOM(err, vFEipV)
  //DATAB(errno, 
@@ -278,7 +407,7 @@
  GOWM(error, vFEiipV)
  GOWM(error_at_line, vFEiipupV)
  //DATAB(error_message_count, 4)
-@@ -353,8 +397,16 @@
+@@ -353,8 +401,16 @@
  GOM(_exit, vFEi)
  GOM(exit, vFEi)
  GOW(_Exit, vFi)
@@ -295,7 +424,7 @@
  GO(faccessat, iFipii)
  GOW(fallocate, iFiill)
  GO(fallocate64, iFiiII)
-@@ -376,7 +428,11 @@
+@@ -376,7 +432,11 @@
  GO(fcvt, pFdipp)
  GO(fcvt_r, iFdipppL)
  GO(fdatasync, iFi)
@@ -307,7 +436,7 @@
  //GO(__fdelt_warn, 
  //GO(fdetach, 
  GO(fdopen, SFip)
-@@ -464,7 +520,11 @@
+@@ -464,7 +524,11 @@
  GO(free, vFp)
  GO(freeaddrinfo, vFp)
  GOW(freeifaddrs, vFp)
@@ -319,7 +448,7 @@
  GOW(freelocale, vFp)
  GO(fremovexattr, iFip)
  GO(freopen, SFppS)
-@@ -549,13 +609,21 @@
+@@ -549,13 +613,21 @@
  GOWM(getcontext, iFEp)
  GOW(getcpu, iFpp)
  GOW(getc_unlocked, iFS)
@@ -341,7 +470,7 @@
  GO(getdelim, lFppiS)
  GO(getdents64, lFipL)
  GO(getdirentries, lFipLp)
-@@ -588,7 +656,11 @@
+@@ -588,7 +660,11 @@
  GO(gethostbyname_r, iFpppLpp)
  GO(gethostent, pFv)
  GO(gethostent_r, iFppLpp)
@@ -353,7 +482,7 @@
  GOW(gethostname, iFpL)
  #ifdef STATICBUILD
  //GO(__gethostname_chk, iFpLL)  // it's sometimes not defined, like in LA64 plateform, so lets no wrap it for now
-@@ -609,7 +681,11 @@
+@@ -609,14 +685,18 @@
  GOW(getlogin_r, iFpL)
  //GO(__getlogin_r_chk, 
  GO(getmntent, pFS)
@@ -365,7 +494,15 @@
  GOW(getmntent_r, pFSppi)
  #ifdef STATICBUILD
  //GO(getmsg, 
-@@ -637,7 +713,11 @@
+ //GO(get_myaddress, iFp)
+ #else
+ //GO(getmsg, 
+-GO(get_myaddress, iFp)
++GOM(get_myaddress, iFp)
+ #endif
+ GO(getnameinfo, iFpupupui)
+ GO(getnetbyaddr, pFui)
+@@ -637,7 +717,11 @@
  GOM(getopt, iFipp)
  GOM(getopt_long, iFipppp)
  GOM(getopt_long_only, iFipppp)
@@ -377,7 +514,7 @@
  GOW(getpagesize, iFv)
  GO(getpass, pFp)
  GOW(getpeername, iFipp)
-@@ -645,7 +725,11 @@
+@@ -645,7 +729,11 @@
  GOW(getpgid, iFi)
  GO(getpgrp, iFv)
  GOW(get_phys_pages, lFv)
@@ -389,7 +526,7 @@
  GO(getpid, iFv)
  //GO(getpmsg, 
  GOW(getppid, iFv)
-@@ -720,7 +804,11 @@
+@@ -720,7 +808,11 @@
  GO(getspnam, pFp)
  GO(getspnam_r, iFpppLp)
  GO(getsubopt, iFppp)
@@ -401,7 +538,7 @@
  GOW(gettid, iFv)
  GO(__gettimeofday, iFpp)
  GO(gettimeofday, iFpp)
-@@ -733,7 +821,11 @@
+@@ -733,7 +825,11 @@
  GOW(getutid, pFp)
  GOW(getutid_r, iFppp)
  GOW(getutline, pFp)
@@ -413,7 +550,7 @@
  GO(getutmp, vFpp)
  GO(getutmpx, vFpp)
  GO(getutxent, pFv)
-@@ -757,7 +849,11 @@
+@@ -757,7 +853,11 @@
  GOW(globfree64, vFp)
  GOW(glob_pattern_p, iFpi)
  GO(gmtime, pFp)
@@ -425,7 +562,7 @@
  GOW(gmtime_r, pFpp)
  GOW(gnu_dev_major, uFU)
  GOW(gnu_dev_makedev, UFuu)
-@@ -775,7 +871,11 @@
+@@ -775,12 +875,16 @@
  GOW(hdestroy_r, vFp)
  //DATA(h_errlist, 
  //DATAB(__h_errno, 
@@ -437,7 +574,13 @@
  GO(herror, vFp)
  #ifdef STATICBUILD
  //GO(host2netname, 
-@@ -838,8 +938,16 @@
+ #else
+-GO(host2netname, iFppp)
++GOM(host2netname, iFppp)
+ #endif
+ //GO(hsearch, "pF?u")
+ //GOW(hsearch_r, "iF?up!")
+@@ -838,8 +942,16 @@
  GO(initgroups, iFpu)
  GOM(init_module, iFEpLp)
  GO(initstate, pFupL)
@@ -454,7 +597,7 @@
  GO(inotify_add_watch, iFipu)
  GO(inotify_init, iFv)
  GO(inotify_init1, iFO)
-@@ -1081,7 +1189,11 @@
+@@ -1081,7 +1193,11 @@
  GOW(iswcntrl_l, iFup)
  //GO(__iswctype, 
  GOW(iswctype, iFuL)
@@ -466,7 +609,25 @@
  GOW(iswctype_l, iFuLp)
  GOW(iswdigit, iFu)
  //GO(__iswdigit_l, 
-@@ -1300,7 +1412,11 @@
+@@ -1132,7 +1248,7 @@
+ #ifdef STATICBUILD
+ //GO(key_gendes, iFp)
+ #else
+-GO(key_gendes, iFp)
++GOM(key_gendes, iFp)
+ #endif
+ //DATAB(__key_gendes_LOCAL, 
+ //GO(key_get_conv, "iFp!")
+@@ -1141,7 +1257,7 @@
+ //GO(key_setnet, 
+ //GO(key_setsecret, 
+ #else
+-GO(key_secretkey_is_set, iFv)
++GOM(key_secretkey_is_set, iFv)
+ //GO(key_setnet, 
+ GO(key_setsecret, iFp)
+ #endif
+@@ -1300,7 +1416,11 @@
  GO(memmem, pFpLpL)
  GO(memmove, pFppL)
  GO(__memmove_chk, pFppLL)
@@ -478,7 +639,19 @@
  GO(mempcpy, pFppL)
  GO(__mempcpy_chk, pFppLL)
  GO(memrchr, pFpiL)
-@@ -1387,7 +1503,11 @@
+@@ -1375,7 +1495,11 @@
+ //GO(__munmap, 
+ GOWM(munmap, iFEpL)
+ GO(muntrace, vFv)
++#ifdef ANDROID
++GOM(name_to_handle_at, iFipppi)
++#else
+ GO(name_to_handle_at, iFipppi)
++#endif
+ GO(__nanosleep, iFpp)
+ GOW(nanosleep, iFpp)
+ //GO(__nanosleep_nocancel, 
+@@ -1387,7 +1511,11 @@
  GO(netname2host, iFppi)
  GO(netname2user, iFppppp)
  #endif
@@ -490,7 +663,7 @@
  GOW(newlocale, pFipp)
  //GO(nfsservctl, 
  GOM(nftw, iFEppii)
-@@ -1396,7 +1516,11 @@
+@@ -1396,7 +1524,11 @@
  GO(nice, iFi)
  //DATAB(_nl_domain_bindings, 
  GO(nl_langinfo, pFi)
@@ -502,7 +675,7 @@
  GOW(nl_langinfo_l, pFip)
  DATAB(_nl_msg_cat_cntr, 4)
  GO(nrand48, lFp)
-@@ -1447,12 +1571,20 @@
+@@ -1447,12 +1579,20 @@
  GO(__open_2, iFpO)
  //GOW(__open64, 
  GOWM(open64, iFEpON)
@@ -523,7 +696,7 @@
  GO(open_by_handle_at, iFipi)
  GOW(open_tree, iFipu)
  //GO(__open_catalog, 
-@@ -1466,7 +1598,11 @@
+@@ -1466,7 +1606,11 @@
  DATA(optind, 4)
  DATA(optopt, 4)
  GO(__overflow, iFSi)
@@ -535,7 +708,7 @@
  #ifdef STATICBUILD
  //GO(passwd2des, 
  #else
-@@ -1503,7 +1639,11 @@
+@@ -1503,7 +1647,11 @@
  GO(pmap_set, iFLLii)
  GO(pmap_unset, iFLL)
  #endif
@@ -547,7 +720,7 @@
  GO(poll, iFpLi)
  GO(__poll_chk, iFpuiL)
  GO(popen, SFpp)
-@@ -1627,10 +1767,22 @@
+@@ -1627,10 +1775,22 @@
  GO(raise, iFi)
  GO(rand, iFv)
  GOW(random, lFv)
@@ -570,7 +743,30 @@
  GO(rcmd, iFpWpppp)
  GO(rcmd_af, iFpWppppW)
  //DATAB(__rcmd_errstr, 
-@@ -1753,11 +1905,23 @@
+@@ -1690,7 +1850,11 @@
+ GOW(re_set_registers, vFppupp)
+ GOW(re_set_syntax, LFL)
+ //DATAB(_res_hconf, 
++#ifdef ANDROID
++GOM(__res_iclose, vFpi)
++#else
+ GO(__res_iclose, vFpi)
++#endif
+ GO(__res_init, iFv)
+ GO(__res_nclose, vFp)
+ GO(__res_ninit, iFp)
+@@ -1727,8 +1891,8 @@
+ GO(_rpc_dtablesize, iFv)
+ //GO(__rpc_thread_createerr, "!Fv")
+ //GO(__rpc_thread_svc_fdset, "!Fv")
+-GO(__rpc_thread_svc_max_pollfd, pFv)
+-GO(__rpc_thread_svc_pollfd, pFv)
++GOM(__rpc_thread_svc_max_pollfd, pFv)
++GOM(__rpc_thread_svc_pollfd, pFv)
+ #endif
+ GO(rpmatch, iFp)
+ GO(rresvport, iFp)
+@@ -1753,11 +1917,23 @@
  GO(__sched_cpufree, vFp)
  GOM(sched_getaffinity, iFEiLp)
  GOM(sched_getcpu, iFEv)
@@ -594,7 +790,7 @@
  GOW(sched_get_priority_min, iFi)
  //GO(__sched_getscheduler, iFi)
  GOW(sched_getscheduler, iFi)
-@@ -1769,7 +1933,11 @@
+@@ -1769,7 +1945,11 @@
  GO(__sched_yield, iFv)
  GOW(sched_yield, iFv)
  GO2(__secure_getenv, pFp, getenv)   // not always present
@@ -606,7 +802,19 @@
  GO(seed48, pFp)
  GOW(seed48_r, iFpp)
  GO(seekdir, vFpl)
-@@ -1813,7 +1981,11 @@
+@@ -1783,7 +1963,11 @@
+ GO(send, lFipLi)
+ GO(sendfile, lFiipL)
+ GOW(sendfile64, lFiipL)
++#ifdef ANDROID
++GOM(__sendmmsg, iFipui)
++#else
+ GO(__sendmmsg, iFipui)
++#endif
+ GOW(sendmmsg, iFipui)
+ GO(sendmsg, lFipi)
+ GOW(sendto, lFipLipu)
+@@ -1813,7 +1997,11 @@
  GO(setlocale, pFip)
  GO(setlogin, iFp)
  GO(setlogmask, iFi)
@@ -618,7 +826,7 @@
  GOW(setmntent, SFpp)
  GO(setnetent, vFi)
  GO(setnetgrent, iFp)
-@@ -1880,7 +2052,11 @@
+@@ -1880,7 +2068,11 @@
  GO(sighold, iFi)
  GO(sigignore, iFi)
  GO(siginterrupt, iFii)
@@ -630,7 +838,7 @@
  //GO(__sigismember, 
  GO(sigismember, iFpi)
  GOM(siglongjmp, vFEpi)
-@@ -1952,14 +2128,22 @@
+@@ -1952,14 +2144,22 @@
  DATA(stdout, 8)
  //GOW(step, 
  GOM(stime, iFEp)
@@ -653,7 +861,7 @@
  GO(strcasecmp, iFpp)
  //GO(__strcasecmp_l, 
  GO(strcasecmp_l, iFppp)
-@@ -1971,7 +2155,11 @@
+@@ -1971,7 +2171,11 @@
  GO(strchrnul, pFpi)
  GO(strcmp, iFpp)
  GO(strcoll, iFpp)
@@ -665,7 +873,7 @@
  GOW(strcoll_l, iFppp)
  GO(strcpy, pFpp)
  GO(__strcpy_chk, pFppL)
-@@ -2006,7 +2194,11 @@
+@@ -2006,7 +2210,11 @@
  GOD(strfroml, iFpLpD, strfromd)
  GO(strfry, pFp)
  GO(strftime, LFpLpp)
@@ -677,7 +885,7 @@
  GOW(strftime_l, LFpLppp)
  GO(strlen, LFp)
  GO(__strlcpy_chk, LFppLL)
-@@ -2018,7 +2210,11 @@
+@@ -2018,7 +2226,11 @@
  GO(strncmp, iFppL)
  GO(strncpy, pFppL)
  GO(__strncpy_chk, pFppLL)
@@ -689,7 +897,7 @@
  GO(strndup, pFpL)
  GO(strnlen, LFpL)
  GO(strpbrk, pFpp)
-@@ -2040,7 +2236,11 @@
+@@ -2040,7 +2252,11 @@
  GO(strstr, pFpp)
  GO(strtod, dFpp)
  GO(__strtod_internal, dFppi)
@@ -701,7 +909,7 @@
  GOW(strtod_l, dFppp)
  //GO(__strtod_nan, 
  GO(strtof, fFpp)
-@@ -2057,7 +2257,11 @@
+@@ -2057,7 +2273,11 @@
  GOWD(strtof64x, DFpp, strtof32x)
  GOWD(strtof64x_l, DFppp, strtof32x_l)
  GO(__strtof_internal, fFppi)
@@ -713,7 +921,7 @@
  GOW(strtof_l, fFppp)
  //GO(__strtof_nan, 
  GO(strtoimax, IFppi)
-@@ -2069,7 +2273,11 @@
+@@ -2069,7 +2289,11 @@
  GO2(__isoc23_wcstoul, LFppi, wcstoul)
  GO2(__isoc23_wcstoull, UFppi, wcstoull)
  GO(strtok, pFpp)
@@ -725,7 +933,7 @@
  GOW(strtok_r, pFppp)
  //GO(__strtok_r_1c, 
  GO(strtol, lFppi)
-@@ -2091,7 +2299,11 @@
+@@ -2091,7 +2315,11 @@
  //GO(__strtoul_l, 
  GO(strtoul_l, LFppip)
  GOW(strtoull, UFppi)
@@ -737,7 +945,7 @@
  GOW(__strtoull_l, UFppip)
  GOW(strtoull_l, UFppip)
  GO(strtoumax, UFppi)
-@@ -2100,7 +2312,11 @@
+@@ -2100,7 +2328,11 @@
  //GO(__strverscmp, 
  GOW(strverscmp, iFpp)
  GO(strxfrm, LFppL)
@@ -749,7 +957,28 @@
  GO(strxfrm_l, LFppLp)
  //GO(stty, 
  #ifdef STATICBUILD
-@@ -2273,10 +2489,18 @@
+@@ -2146,7 +2378,7 @@
+ //DATAB(svc_fdset, 128)
+ GO(svc_getreq, vFi)
+ GO(svc_getreq_common, vFi)
+-GO(svc_getreq_poll, vFpi)
++GOM(svc_getreq_poll, vFpi)
+ GO(svc_getreqset, vFp)
+ //DATAB(svc_max_pollfd, 4)
+ //DATAB(svc_pollfd, 8)
+@@ -2217,7 +2449,11 @@
+ GO(tee, lFiiLu)
+ GO(telldir, lFp)
+ GO(tempnam, pFpp)
++#ifdef ANDROID
++GOM(textdomain, pFp)
++#else
+ GOW(textdomain, pFp)
++#endif
+ //GO(__tfind, 
+ GOWM(tfind, pFEppp)
+ GOW(tgkill, iFiii)
+@@ -2273,10 +2509,18 @@
  //GO(__towctrans_l, 
  GOW(towctrans_l, uFupp)
  GOW(towlower, uFu)
@@ -768,7 +997,7 @@
  GOW(towupper_l, uFup)
  //GO(tr_break, 
  GO(truncate, iFpl)
-@@ -2294,7 +2518,11 @@
+@@ -2294,7 +2538,11 @@
  DATAV(tzname, 16)
  GOW(tzset, vFv)
  GO(ualarm, uFuu)
@@ -780,7 +1009,7 @@
  GOW(ulckpwdf, iFv)
  #ifdef STATICBUILD
  //GOW(ulimit, lFiV)
-@@ -2313,10 +2541,18 @@
+@@ -2313,10 +2561,18 @@
  GO(unlockpt, iFi)
  GOW(unsetenv, iFp)
  GO(unshare, iFi)
@@ -799,7 +1028,7 @@
  GOW(uselocale, pFp)
  #ifdef STATICBUILD
  //GO(user2netname, 
-@@ -2337,7 +2573,11 @@
+@@ -2337,7 +2593,11 @@
  GOM(__vdprintf_chk, iFEiipA)
  GOM(verr, vFEipA)
  GOM(verrx, vFEipA)
@@ -811,7 +1040,7 @@
  GOW(versionsort64, iFpp)
  //GO(__vfork, 
  GOWM(vfork, iFEv)
-@@ -2396,14 +2636,22 @@
+@@ -2396,14 +2656,22 @@
  GO(wcschrnul, pFpi)
  GO(wcscmp, iFpp)
  GOW(wcscoll, iFpp)
@@ -834,7 +1063,7 @@
  GO(wcsftime_l, LFpLppp)
  GO(wcslen, LFp)
  GO(wcsncasecmp, iFppL)
-@@ -2482,7 +2730,11 @@
+@@ -2482,7 +2750,11 @@
  GOW(wcswcs, pFpp)
  GO(wcswidth, iFpL)
  GO(wcsxfrm, LFppL)
@@ -846,7 +1075,7 @@
  GO(wcsxfrm_l, LFppLp)
  GO(wctob, iFu)
  GO(wctomb, iFpi)
-@@ -2492,7 +2744,11 @@
+@@ -2492,7 +2764,11 @@
  GOW(wctrans_l, pFpp)
  GOW(wctype, LFp)
  GOW(wctype_l, LFpp)
@@ -858,6 +1087,70 @@
  GO(wcwidth, iFi)
  GO(wmemchr, pFpiL)
  GO(wmemcmp, iFppL)
+@@ -2605,7 +2881,7 @@
+ //GOM(xdr_double, iFpp)
+ //GOM(xdr_enum, iFpp)
+ //GOM(xdr_float, iFpp)
+-GO(xdr_free, vFpp)
++GOM(xdr_free, vFpp)
+ //GOM(xdr_getcredres, iFpp)
+ //GOM(xdr_hyper, iFpp)
+ //GOM(xdr_int, iFpp)
+@@ -2640,7 +2916,7 @@
+ //GOM(xdr_short, iFpp)
+ //GOM(xdr_sizeof, LFpp)
+ //GOM(xdrstdio_create, vFpSu)
+-GO(xdr_string, iFppu)
++GOM(xdr_string, iFppu)
+ //GOM(xdr_u_char, iFpp)
+ //GOM(xdr_u_hyper, iFpp)
+ //GOM(xdr_u_int, iFpp)
+@@ -2655,7 +2931,7 @@
+ //GOM(xdr_u_quad_t, iFpp)
+ //GOM(xdr_u_short, iFpp)
+ //GOM(xdr_vector, iFppuup)
+-GO(xdr_void, iFv)
++GOM(xdr_void, iFv)
+ //GOM(xdr_wrapstring, iFpp)
+ #endif
+ //GO(xencrypt, 
+@@ -2666,9 +2942,17 @@
+ GOM(__xmknod, iFEipup)
+ GOM(__xmknodat, iFEiipup)
+ #endif
++#ifdef ANDROID
++GOM(__xpg_basename, pFp)
++#else
+ GO(__xpg_basename, pFp)
++#endif
+ GOW(__xpg_sigpause, iFi)
++#ifdef ANDROID
++GOM(__xpg_strerror_r, iFipL)
++#else
+ GO(__xpg_strerror_r, pFipL)
++#endif
+ //GOM(xprt_register, vFp)
+ //GOM(xprt_unregister, vFp)
+ GOM(__xstat, iFEipp)
+--- a/src/wrapped/wrappedlibrt_private.h
++++ b/src/wrapped/wrappedlibrt_private.h
+@@ -40,8 +40,16 @@
+ GO(mq_timedreceive, lFipLpp)
+ GO(mq_timedsend, iFipLup)
+ GO(mq_unlink, iFp)
++#ifdef ANDROID
++GOM(shm_open, iFpOu)
++#else
+ GO(shm_open, iFpOu)
++#endif
++#ifdef ANDROID
++GOM(shm_unlink, iFp)
++#else
+ GO(shm_unlink, iFp)
++#endif
+ GOM(timer_create, iFEipp)
+ GO(timer_delete, iFp)
+ GO(timer_getoverrun, iFp)
 --- a/src/wrapped/wrappedlibpthread.c
 +++ b/src/wrapped/wrappedlibpthread.c
 @@ -77,4 +77,13 @@
@@ -917,3 +1210,46 @@
  GO(pthread_timedjoin_np, iFppp)
  GO(pthread_tryjoin_np, iFpp)
  GOM(__pthread_unregister_cancel, vFEp)
+--- a/src/libtools/threads.c
++++ b/src/libtools/threads.c
+@@ -613,6 +613,23 @@
+ 	return ret;
+ }
+ #endif	//!ANDROID
++
++#ifdef ANDROID
++// bionic tak punya versi glibc; cukup catat stack emu supaya pthread_attr_getstack* box64 jalan
++EXPORT int my_pthread_getattr_np(x64emu_t* emu, uintptr_t thread_id, void* attr)
++{
++	(void)thread_id;
++	if(!attr)
++		return -1;
++	memset(attr, 0, 56);
++	void* stack = emu->init_stack;
++	size_t sz = emu->size_stack;
++	if(!sz)
++		sz = 2*1024*1024;
++	AddStackSize((uintptr_t)attr, stack, sz);
++	return 0;
++}
++#endif	//ANDROID
+ #endif
+ 
+ EXPORT int my_pthread_create(x64emu_t *emu, void* t, void* attr, void* start_routine, void* arg)
+--- a/src/elfs/elfloader.c
++++ b/src/elfs/elfloader.c
+@@ -811,6 +811,14 @@
+                         printf_dump(LOG_NEVER, "Applying %s %s on %s @%p (%ld -> %ld+%ld+%ld, size=%ld)\n", BindSym(bind), DumpRelType64(t), symname, p, delta, sym_elf->tlsbase, (int64_t)offs, rela[i].r_addend, end-offs);
+                         *p = (uintptr_t)((int64_t)offs + rela[i].r_addend + sym_elf->tlsbase);
+                         if(sym_elf && sym_elf!=last_elf && sym_elf!=head) last_elf = checkElfLib(head, sym_elf->lib);
++                    } else if (symname && (!strcmp(symname, "errno") || !strcmp(symname, "__h_errno") || !strcmp(symname, "__resp"))) {
++                        // glibc internal TLS vars yang tak ada di bionic: beri slot dummy di TLS block box64
++                        static uintptr_t android_tls_dummy = 0;
++                        int slot = (!strcmp(symname, "errno")) ? 0 : (!strcmp(symname, "__h_errno")) ? 1 : 2;
++                        if (!android_tls_dummy)
++                            android_tls_dummy = (uintptr_t)AddTLSPartition(my_context, 32);
++                        if (p)
++                            *p = (uintptr_t)((intptr_t)android_tls_dummy + slot * (int)sizeof(void*) + rela[i].r_addend);
+                     } else {
+                         printf_log(LOG_INFO, "Warning, cannot apply %s %s on %s @%p (%ld), no elf_header found\n", BindSym(bind), DumpRelType64(t), symname, p, (int64_t)offs);
+                     }

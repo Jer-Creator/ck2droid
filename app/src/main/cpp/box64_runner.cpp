@@ -28,6 +28,7 @@
 #include <sys/stat.h>
 #include <signal.h>
 #include <fcntl.h>
+#include <dirent.h>
 
 #define TAG "CK2Droid-Box64"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO,  TAG, __VA_ARGS__)
@@ -219,6 +220,23 @@ static std::string ensure_executable(const std::string& exe_path, const std::str
     fclose(in);
     fclose(out);
     chmod(dst.c_str(), 0755);
+
+    // Cermin folder game: game sering mencari file relatif terhadap jalur
+    // executable (/proc/self/exe → dst ini). Karena ck2 harus dijalankan dari
+    // salinan di filesDir, pasang symlink untuk SEMUA isi folder game di sini
+    // (common/, gfx/, settings.txt, dlc/, …) agar jalur exe tetap "benar".
+    std::string src_dir = exe_path.substr(0, exe_path.find_last_of('/'));
+    if (DIR* d = opendir(src_dir.c_str())) {
+        struct dirent* e;
+        while ((e = readdir(d)) != nullptr) {
+            std::string nm = e->d_name;
+            if (nm == "." || nm == ".." || nm == name) continue;
+            std::string link = dir + "/" + nm;
+            struct stat st{};
+            if (lstat(link.c_str(), &st) != 0) symlink((src_dir + "/" + nm).c_str(), link.c_str());
+        }
+        closedir(d);
+    }
     return access(dst.c_str(), X_OK) == 0 ? dst : "";
 }
 

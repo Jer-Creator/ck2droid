@@ -32,8 +32,15 @@ PACKAGES = [
     # GL (placeholder: nanti diganti gl4es)
     "libglu1-mesa", "libgl1", "libglx0", "libglvnd0", "libglx-mesa0", "libglapi-mesa",
     # audio (placeholder: nanti di-stub ke AAudio/OpenSL)
-    "libasound2", "libpulse0",
+    "libasound2", "libpulse0", "libdbus-1-3", "libsystemd0", "libwrap0", "libasyncns0",
+    "libsndfile1", "libflac8", "libvorbis0a", "libvorbisenc2", "libogg0", "libopus0", "libmpg123-0", "libmp3lame0", "liblzma5", "liblz4-1", "libgcrypt20", "libgpg-error0",
+    # deps mesa glx (libGLX_mesa di-dlopen saat runtime)
+    "libdrm2", "libxcb-glx0", "libxcb-dri2-0", "libxcb-dri3-0", "libxcb-present0",
+    "libxcb-sync1", "libxshmfence1", "libexpat1",
 ]
+
+# lib di subdir paket (mis. pulseaudio/libpulsecommon-13.99.so) yang tetap harus diambil
+ALLOW_VERSIONED = ("libpulsecommon-",)
 
 # Hanya nama SONAME yang dipakai loader: libX.so, libX.so.N, plus ld-linux.
 # Buang duplikat berversi (libc-2.31.so, libstdc++.so.6.0.28), libnss_* lain, libthread_db, dll.
@@ -119,8 +126,9 @@ def main():
         ex = os.path.join(args.cache, "x", pkg)
         if not os.path.isdir(ex):
             extract_deb(deb, ex)
-        # ambil lib/x86_64-linux-gnu/* (dan ld-linux dari /usr/lib64, /lib64)
-        for base in ("lib/x86_64-linux-gnu", "usr/lib/x86_64-linux-gnu", "lib64", "usr/lib64"):
+        # ambil lib/x86_64-linux-gnu/* (dan ld-linux dari /usr/lib64, /lib64) + subdir lib (pulseaudio)
+        for base in ("lib/x86_64-linux-gnu", "usr/lib/x86_64-linux-gnu", "lib/x86_64-linux-gnu/pulseaudio",
+                     "lib64", "usr/lib64", "usr/lib/x86_64-linux-gnu/pulseaudio"):
             d = os.path.join(ex, base)
             if not os.path.isdir(d):
                 continue
@@ -135,7 +143,7 @@ def main():
                     continue
                 if base in ("lib64", "usr/lib64") and not f.startswith("ld-linux"):
                     continue
-                if not SONAME_RE.match(f) or re.search(r"-\d+(\.\d+)*\.so$", f):
+                if not f.startswith(ALLOW_VERSIONED) and (not SONAME_RE.match(f) or re.search(r"-\d+(\.\d+)*\.so$", f)):
                     continue   # buang duplikat berversi (libc-2.31.so, libBrokenLocale-2.31.so)
                 if f in ("libSegFault.so",):
                     continue

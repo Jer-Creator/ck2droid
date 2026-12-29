@@ -309,6 +309,9 @@ std::string run_ck2_test(const std::string& game_dir, const std::string& lib_dir
         // Lib-lib ini di-box64 "wrapped" ke versi native Android yang TIDAK ada (libX11/libGL/libasound…),
         // jadi paksa box64 mengemulasikan versi guest x86_64 dari rootfs.
         {"BOX64_EMULATED_LIBS", EMULATED_LIBS},
+        // Utamakan versi guest (emulasi) tiap lib yang ADA di rootfs; lib yang tidak ada
+        // (libEGL/libGLESv2 nanti) tetap di-wrap ke versi native Android.
+        {"BOX64_PREFER_EMULATED", "1"},
         {"BOX64_PATH", libs},
         {"HOME", home_dir},
         {"XDG_DATA_HOME", home_dir + "/.local/share"},
@@ -316,7 +319,7 @@ std::string run_ck2_test(const std::string& game_dir, const std::string& lib_dir
         {"TMPDIR", home_dir + "/tmp"},
         {"DISPLAY", ":0"},
         {"BOX64_NOBANNER", "0"},
-        {"BOX64_LOG", "0"},
+        {"BOX64_LOG", "1"},   // diagnostik: cetak baris "Error loading needed lib X"
         {"BOX64_SHOWSEGV", "1"},
         {"BOX64_SHOWBT", "0"},
     };

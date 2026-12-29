@@ -65,6 +65,7 @@ Java_com_ck2droid_native_NativeBridge_nInit(JNIEnv* env, jobject, jstring filesD
     setenv("BOX64_LD_LIBRARY_PATH", (std::string(fd) + "/box64").c_str(), 1);
     setenv("BOX64_PATH",             (std::string(fd) + "/box64").c_str(), 1);
     setenv("CK2_FILES_DIR", fd, 1);
+    setenv("BOX64_PREFER_EMULATED", "1", 1);
     setenv("BOX64_EMULATED_LIBS", "libGL.so.1:libGLU.so.1:libGLX.so.0:libX11-xcb.so.1:libX11.so.6:libXau.so.6:"
         "libXcomposite.so.1:libXcursor.so.1:libXdamage.so.1:libXdmcp.so.6:libXext.so.6:libXfixes.so.3:libXi.so.6:"
         "libXinerama.so.1:libXrandr.so.2:libXrender.so.1:libXss.so.1:libXtst.so.6:libXxf86vm.so.1:libasound.so.2:"

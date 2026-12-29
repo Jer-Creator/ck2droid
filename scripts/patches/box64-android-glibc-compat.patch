@@ -1,48 +1,52 @@
 --- a/src/wrapped/wrappedlibc.c
 +++ b/src/wrapped/wrappedlibc.c
-@@ -2099,6 +2099,7 @@
+@@ -2099,6 +2099,8 @@
          return strlen(strncpy((char*)buf, emu->context->fullpath, sz));
      }
      ssize_t ret = readlink((const char*)path, (char*)buf, sz);
-+    fprintf(stderr, "[CK2OPEN] readlink(%s) = %d %s ra=0x%lx\n", (const char*)path, (int)ret, (ret<0)?strerror(errno):"", (unsigned long)(*(uintptr_t*)R_RSP));
++    if (ret < 0)
++        fprintf(stderr, "[CK2OPEN] readlink(%s) = %d %s ra=0x%lx\n", (const char*)path, (int)ret, strerror(errno), (unsigned long)(*(uintptr_t*)R_RSP));
      int pid = (ret>0)?isProcAny(path, "exe"):0;
      if(ret>0 && (pid!=-1) && (strstr(buf, my_context->box64path)==buf)) {
          int ok = !strcmp(buf, my_context->box64path);
-@@ -2382,6 +2383,7 @@
+@@ -2382,6 +2384,8 @@
      }
  
      int ret = open(pathname, flags, mode);
-+    fprintf(stderr, "[CK2OPEN] open(%s, 0x%x) = %d %s ra=0x%lx\n", (const char*)pathname, (unsigned)flags, ret, (ret<0)?strerror(errno):"", (unsigned long)(*(uintptr_t*)R_RSP));
++    if (ret < 0)
++        fprintf(stderr, "[CK2OPEN] open(%s, 0x%x) = %d %s ra=0x%lx\n", (const char*)pathname, (unsigned)flags, ret, strerror(errno), (unsigned long)(*(uintptr_t*)R_RSP));
      return ret;
  }
  EXPORT int32_t my___open(x64emu_t* emu, void* pathname, int32_t flags, uint32_t mode) __attribute__((alias("my_open")));
-@@ -2505,7 +2507,11 @@
+@@ -2505,7 +2509,12 @@
          return tmp;
      }
      #endif
 -    return open64(pathname, flags, mode);
 +    {
 +        int ckr = open64(pathname, flags, mode);
-+        fprintf(stderr, "[CK2OPEN] open64(%s, 0x%x) = %d %s ra=0x%lx\n", (const char*)pathname, (unsigned)flags, ckr, (ckr<0)?strerror(errno):"", (unsigned long)(*(uintptr_t*)R_RSP));
++        if (ckr < 0)
++            fprintf(stderr, "[CK2OPEN] open64(%s, 0x%x) = %d %s ra=0x%lx\n", (const char*)pathname, (unsigned)flags, ckr, strerror(errno), (unsigned long)(*(uintptr_t*)R_RSP));
 +        return ckr;
 +    }
  }
  
  EXPORT FILE* my_fopen64(x64emu_t* emu, const char* path, const char* mode)
-@@ -2594,7 +2600,11 @@
+@@ -2594,7 +2603,12 @@
      if(isProcSelf(path, "exe")) {
          return fopen64(emu->context->fullpath, mode);
      }
 -    return fopen64(path, mode);
 +    {
 +        FILE* ckf = fopen64(path, mode);
-+        fprintf(stderr, "[CK2OPEN] fopen(%s, %s) = %s ra=0x%lx\n", path, mode, ckf?"ok":strerror(errno), (unsigned long)(*(uintptr_t*)R_RSP));
++        if (!ckf)
++            fprintf(stderr, "[CK2OPEN] fopen(%s, %s) = %s ra=0x%lx\n", path, mode, strerror(errno), (unsigned long)(*(uintptr_t*)R_RSP));
 +        return ckf;
 +    }
  }
  EXPORT FILE* my_fopen(x64emu_t* emu, const char* path, const char* mode) __attribute__((alias("my_fopen64")));
  
-@@ -5055,5 +5065,318 @@
+@@ -5055,5 +5069,349 @@
  #define CUSTOM_FINI \
      freeMy();       \
      return;     // do not unload...
@@ -357,6 +361,37 @@
 +// mq_* (librt, dipakai libsystemd/libpulse): tak ada di bionic
 +EXPORT int32_t my_mq_getattr(int32_t mqdes, void* attr) { (void)mqdes; (void)attr; errno = ENOSYS; return -1; }
 +
++// getpwuid: di Android (bionic) uid aplikasi tidak punya entri passwd → pw_dir
++// kosong/NULL → GetUserDir() Paradox gagal dan game membuka path "".
++// Kembalikan passwd statis dengan pw_dir = $HOME (di-set app ke filesDir/home).
++typedef struct {
++    char* pw_name;
++    char* pw_passwd;
++    uint32_t pw_uid;
++    uint32_t pw_gid;
++    char* pw_gecos;
++    char* pw_dir;
++    char* pw_shell;
++} ck_passwd_t;
++EXPORT void* my_getpwuid(uint32_t uid)
++{
++    static ck_passwd_t pw;
++    static char name[32];
++    static char dirb[1024];
++    const char* home = getenv("HOME");
++    if(!home || !home[0]) home = "/data/local/tmp";
++    snprintf(name, sizeof(name), "u%u", (unsigned)uid);
++    snprintf(dirb, sizeof(dirb), "%s", home);
++    pw.pw_name = name;
++    pw.pw_passwd = (char*)"x";
++    pw.pw_uid = uid;
++    pw.pw_gid = uid;
++    pw.pw_gecos = (char*)"";
++    pw.pw_dir = dirb;
++    pw.pw_shell = (char*)"/system/bin/sh";
++    return &pw;
++}
++
 +#endif // ANDROID
 +
  
@@ -611,7 +646,19 @@
  GO(getpid, iFv)
  //GO(getpmsg, 
  GOW(getppid, iFv)
-@@ -720,7 +808,11 @@
+@@ -667,7 +755,11 @@
+ GO(getpwent_r, iFppLp)
+ GO(getpwnam, pFp)
+ GO(getpwnam_r, iFpppLp)
++#ifdef ANDROID
++GOM(getpwuid, pFu)
++#else
+ GO(getpwuid, pFu)
++#endif
+ GO(getpwuid_r, iFuppLp)
+ GO(getrandom, lFpLu)
+ GO(getresgid, iFppp)
+@@ -720,7 +812,11 @@
  GO(getspnam, pFp)
  GO(getspnam_r, iFpppLp)
  GO(getsubopt, iFppp)
@@ -623,7 +670,7 @@
  GOW(gettid, iFv)
  GO(__gettimeofday, iFpp)
  GO(gettimeofday, iFpp)
-@@ -733,7 +825,11 @@
+@@ -733,7 +829,11 @@
  GOW(getutid, pFp)
  GOW(getutid_r, iFppp)
  GOW(getutline, pFp)
@@ -635,7 +682,7 @@
  GO(getutmp, vFpp)
  GO(getutmpx, vFpp)
  GO(getutxent, pFv)
-@@ -757,7 +853,11 @@
+@@ -757,7 +857,11 @@
  GOW(globfree64, vFp)
  GOW(glob_pattern_p, iFpi)
  GO(gmtime, pFp)
@@ -647,7 +694,7 @@
  GOW(gmtime_r, pFpp)
  GOW(gnu_dev_major, uFU)
  GOW(gnu_dev_makedev, UFuu)
-@@ -775,12 +875,16 @@
+@@ -775,12 +879,16 @@
  GOW(hdestroy_r, vFp)
  //DATA(h_errlist, 
  //DATAB(__h_errno, 
@@ -665,7 +712,7 @@
  #endif
  //GO(hsearch, "pF?u")
  //GOW(hsearch_r, "iF?up!")
-@@ -838,8 +942,16 @@
+@@ -838,8 +946,16 @@
  GO(initgroups, iFpu)
  GOM(init_module, iFEpLp)
  GO(initstate, pFupL)
@@ -682,7 +729,7 @@
  GO(inotify_add_watch, iFipu)
  GO(inotify_init, iFv)
  GO(inotify_init1, iFO)
-@@ -909,7 +1021,11 @@
+@@ -909,7 +1025,11 @@
  //GO(_IO_ftrylockfile, 
  GO(_IO_funlockfile, vFS)
  //GO(_IO_fwrite, 
@@ -694,7 +741,7 @@
  //GO(_IO_getline, 
  GO(_IO_getline_info, LFSpLiip)
  //GO(_IO_gets, 
-@@ -1081,7 +1197,11 @@
+@@ -1081,7 +1201,11 @@
  GOW(iswcntrl_l, iFup)
  //GO(__iswctype, 
  GOW(iswctype, iFuL)
@@ -706,7 +753,7 @@
  GOW(iswctype_l, iFuLp)
  GOW(iswdigit, iFu)
  //GO(__iswdigit_l, 
-@@ -1132,7 +1252,7 @@
+@@ -1132,7 +1256,7 @@
  #ifdef STATICBUILD
  //GO(key_gendes, iFp)
  #else
@@ -715,7 +762,7 @@
  #endif
  //DATAB(__key_gendes_LOCAL, 
  //GO(key_get_conv, "iFp!")
-@@ -1141,7 +1261,7 @@
+@@ -1141,7 +1265,7 @@
  //GO(key_setnet, 
  //GO(key_setsecret, 
  #else
@@ -724,7 +771,7 @@
  //GO(key_setnet, 
  GO(key_setsecret, iFp)
  #endif
-@@ -1300,7 +1420,11 @@
+@@ -1300,7 +1424,11 @@
  GO(memmem, pFpLpL)
  GO(memmove, pFppL)
  GO(__memmove_chk, pFppLL)
@@ -736,7 +783,7 @@
  GO(mempcpy, pFppL)
  GO(__mempcpy_chk, pFppLL)
  GO(memrchr, pFpiL)
-@@ -1375,7 +1499,11 @@
+@@ -1375,7 +1503,11 @@
  //GO(__munmap, 
  GOWM(munmap, iFEpL)
  GO(muntrace, vFv)
@@ -748,7 +795,7 @@
  GO(__nanosleep, iFpp)
  GOW(nanosleep, iFpp)
  //GO(__nanosleep_nocancel, 
-@@ -1387,7 +1515,11 @@
+@@ -1387,7 +1519,11 @@
  GO(netname2host, iFppi)
  GO(netname2user, iFppppp)
  #endif
@@ -760,7 +807,7 @@
  GOW(newlocale, pFipp)
  //GO(nfsservctl, 
  GOM(nftw, iFEppii)
-@@ -1396,7 +1528,11 @@
+@@ -1396,7 +1532,11 @@
  GO(nice, iFi)
  //DATAB(_nl_domain_bindings, 
  GO(nl_langinfo, pFi)
@@ -772,7 +819,7 @@
  GOW(nl_langinfo_l, pFip)
  DATAB(_nl_msg_cat_cntr, 4)
  GO(nrand48, lFp)
-@@ -1447,12 +1583,20 @@
+@@ -1447,12 +1587,20 @@
  GO(__open_2, iFpO)
  //GOW(__open64, 
  GOWM(open64, iFEpON)
@@ -793,7 +840,7 @@
  GO(open_by_handle_at, iFipi)
  GOW(open_tree, iFipu)
  //GO(__open_catalog, 
-@@ -1466,7 +1610,11 @@
+@@ -1466,7 +1614,11 @@
  DATA(optind, 4)
  DATA(optopt, 4)
  GO(__overflow, iFSi)
@@ -805,7 +852,7 @@
  #ifdef STATICBUILD
  //GO(passwd2des, 
  #else
-@@ -1503,7 +1651,11 @@
+@@ -1503,7 +1655,11 @@
  GO(pmap_set, iFLLii)
  GO(pmap_unset, iFLL)
  #endif
@@ -817,7 +864,7 @@
  GO(poll, iFpLi)
  GO(__poll_chk, iFpuiL)
  GO(popen, SFpp)
-@@ -1627,10 +1779,22 @@
+@@ -1627,10 +1783,22 @@
  GO(raise, iFi)
  GO(rand, iFv)
  GOW(random, lFv)
@@ -840,7 +887,7 @@
  GO(rcmd, iFpWpppp)
  GO(rcmd_af, iFpWppppW)
  //DATAB(__rcmd_errstr, 
-@@ -1690,7 +1854,11 @@
+@@ -1690,7 +1858,11 @@
  GOW(re_set_registers, vFppupp)
  GOW(re_set_syntax, LFL)
  //DATAB(_res_hconf, 
@@ -852,7 +899,7 @@
  GO(__res_init, iFv)
  GO(__res_nclose, vFp)
  GO(__res_ninit, iFp)
-@@ -1727,8 +1895,8 @@
+@@ -1727,8 +1899,8 @@
  GO(_rpc_dtablesize, iFv)
  //GO(__rpc_thread_createerr, "!Fv")
  //GO(__rpc_thread_svc_fdset, "!Fv")
@@ -863,7 +910,7 @@
  #endif
  GO(rpmatch, iFp)
  GO(rresvport, iFp)
-@@ -1753,11 +1921,23 @@
+@@ -1753,11 +1925,23 @@
  GO(__sched_cpufree, vFp)
  GOM(sched_getaffinity, iFEiLp)
  GOM(sched_getcpu, iFEv)
@@ -887,7 +934,7 @@
  GOW(sched_get_priority_min, iFi)
  //GO(__sched_getscheduler, iFi)
  GOW(sched_getscheduler, iFi)
-@@ -1769,7 +1949,11 @@
+@@ -1769,7 +1953,11 @@
  GO(__sched_yield, iFv)
  GOW(sched_yield, iFv)
  GO2(__secure_getenv, pFp, getenv)   // not always present
@@ -899,7 +946,7 @@
  GO(seed48, pFp)
  GOW(seed48_r, iFpp)
  GO(seekdir, vFpl)
-@@ -1783,7 +1967,11 @@
+@@ -1783,7 +1971,11 @@
  GO(send, lFipLi)
  GO(sendfile, lFiipL)
  GOW(sendfile64, lFiipL)
@@ -911,7 +958,7 @@
  GOW(sendmmsg, iFipui)
  GO(sendmsg, lFipi)
  GOW(sendto, lFipLipu)
-@@ -1813,7 +2001,11 @@
+@@ -1813,7 +2005,11 @@
  GO(setlocale, pFip)
  GO(setlogin, iFp)
  GO(setlogmask, iFi)
@@ -923,7 +970,7 @@
  GOW(setmntent, SFpp)
  GO(setnetent, vFi)
  GO(setnetgrent, iFp)
-@@ -1880,7 +2072,11 @@
+@@ -1880,7 +2076,11 @@
  GO(sighold, iFi)
  GO(sigignore, iFi)
  GO(siginterrupt, iFii)
@@ -935,7 +982,7 @@
  //GO(__sigismember, 
  GO(sigismember, iFpi)
  GOM(siglongjmp, vFEpi)
-@@ -1952,14 +2148,22 @@
+@@ -1952,14 +2152,22 @@
  DATA(stdout, 8)
  //GOW(step, 
  GOM(stime, iFEp)
@@ -958,7 +1005,7 @@
  GO(strcasecmp, iFpp)
  //GO(__strcasecmp_l, 
  GO(strcasecmp_l, iFppp)
-@@ -1971,7 +2175,11 @@
+@@ -1971,7 +2179,11 @@
  GO(strchrnul, pFpi)
  GO(strcmp, iFpp)
  GO(strcoll, iFpp)
@@ -970,7 +1017,7 @@
  GOW(strcoll_l, iFppp)
  GO(strcpy, pFpp)
  GO(__strcpy_chk, pFppL)
-@@ -1980,7 +2188,11 @@
+@@ -1980,7 +2192,11 @@
  //GO(__strcspn_c1, 
  //GO(__strcspn_c2, 
  //GO(__strcspn_c3, 
@@ -982,7 +1029,7 @@
  GOW(strdup, pFp)
  GO(strerror, pFi)
  GOW(strerrorname_np, pFi)
-@@ -2006,7 +2218,11 @@
+@@ -2006,7 +2222,11 @@
  GOD(strfroml, iFpLpD, strfromd)
  GO(strfry, pFp)
  GO(strftime, LFpLpp)
@@ -994,7 +1041,7 @@
  GOW(strftime_l, LFpLppp)
  GO(strlen, LFp)
  GO(__strlcpy_chk, LFppLL)
-@@ -2018,7 +2234,11 @@
+@@ -2018,7 +2238,11 @@
  GO(strncmp, iFppL)
  GO(strncpy, pFppL)
  GO(__strncpy_chk, pFppLL)
@@ -1006,7 +1053,7 @@
  GO(strndup, pFpL)
  GO(strnlen, LFpL)
  GO(strpbrk, pFpp)
-@@ -2040,7 +2260,11 @@
+@@ -2040,7 +2264,11 @@
  GO(strstr, pFpp)
  GO(strtod, dFpp)
  GO(__strtod_internal, dFppi)
@@ -1018,7 +1065,7 @@
  GOW(strtod_l, dFppp)
  //GO(__strtod_nan, 
  GO(strtof, fFpp)
-@@ -2057,7 +2281,11 @@
+@@ -2057,7 +2285,11 @@
  GOWD(strtof64x, DFpp, strtof32x)
  GOWD(strtof64x_l, DFppp, strtof32x_l)
  GO(__strtof_internal, fFppi)
@@ -1030,7 +1077,7 @@
  GOW(strtof_l, fFppp)
  //GO(__strtof_nan, 
  GO(strtoimax, IFppi)
-@@ -2069,7 +2297,11 @@
+@@ -2069,7 +2301,11 @@
  GO2(__isoc23_wcstoul, LFppi, wcstoul)
  GO2(__isoc23_wcstoull, UFppi, wcstoull)
  GO(strtok, pFpp)
@@ -1042,7 +1089,7 @@
  GOW(strtok_r, pFppp)
  //GO(__strtok_r_1c, 
  GO(strtol, lFppi)
-@@ -2091,7 +2323,11 @@
+@@ -2091,7 +2327,11 @@
  //GO(__strtoul_l, 
  GO(strtoul_l, LFppip)
  GOW(strtoull, UFppi)
@@ -1054,7 +1101,7 @@
  GOW(__strtoull_l, UFppip)
  GOW(strtoull_l, UFppip)
  GO(strtoumax, UFppi)
-@@ -2100,7 +2336,11 @@
+@@ -2100,7 +2340,11 @@
  //GO(__strverscmp, 
  GOW(strverscmp, iFpp)
  GO(strxfrm, LFppL)
@@ -1066,7 +1113,7 @@
  GO(strxfrm_l, LFppLp)
  //GO(stty, 
  #ifdef STATICBUILD
-@@ -2146,7 +2386,7 @@
+@@ -2146,7 +2390,7 @@
  //DATAB(svc_fdset, 128)
  GO(svc_getreq, vFi)
  GO(svc_getreq_common, vFi)
@@ -1075,7 +1122,7 @@
  GO(svc_getreqset, vFp)
  //DATAB(svc_max_pollfd, 4)
  //DATAB(svc_pollfd, 8)
-@@ -2217,7 +2457,11 @@
+@@ -2217,7 +2461,11 @@
  GO(tee, lFiiLu)
  GO(telldir, lFp)
  GO(tempnam, pFpp)
@@ -1087,7 +1134,7 @@
  //GO(__tfind, 
  GOWM(tfind, pFEppp)
  GOW(tgkill, iFiii)
-@@ -2273,10 +2517,18 @@
+@@ -2273,10 +2521,18 @@
  //GO(__towctrans_l, 
  GOW(towctrans_l, uFupp)
  GOW(towlower, uFu)
@@ -1106,7 +1153,7 @@
  GOW(towupper_l, uFup)
  //GO(tr_break, 
  GO(truncate, iFpl)
-@@ -2294,7 +2546,11 @@
+@@ -2294,7 +2550,11 @@
  DATAV(tzname, 16)
  GOW(tzset, vFv)
  GO(ualarm, uFuu)
@@ -1118,7 +1165,7 @@
  GOW(ulckpwdf, iFv)
  #ifdef STATICBUILD
  //GOW(ulimit, lFiV)
-@@ -2313,10 +2569,18 @@
+@@ -2313,10 +2573,18 @@
  GO(unlockpt, iFi)
  GOW(unsetenv, iFp)
  GO(unshare, iFi)
@@ -1137,7 +1184,7 @@
  GOW(uselocale, pFp)
  #ifdef STATICBUILD
  //GO(user2netname, 
-@@ -2337,7 +2601,11 @@
+@@ -2337,7 +2605,11 @@
  GOM(__vdprintf_chk, iFEiipA)
  GOM(verr, vFEipA)
  GOM(verrx, vFEipA)
@@ -1149,7 +1196,7 @@
  GOW(versionsort64, iFpp)
  //GO(__vfork, 
  GOWM(vfork, iFEv)
-@@ -2396,14 +2664,22 @@
+@@ -2396,14 +2668,22 @@
  GO(wcschrnul, pFpi)
  GO(wcscmp, iFpp)
  GOW(wcscoll, iFpp)
@@ -1172,7 +1219,7 @@
  GO(wcsftime_l, LFpLppp)
  GO(wcslen, LFp)
  GO(wcsncasecmp, iFppL)
-@@ -2482,7 +2758,11 @@
+@@ -2482,7 +2762,11 @@
  GOW(wcswcs, pFpp)
  GO(wcswidth, iFpL)
  GO(wcsxfrm, LFppL)
@@ -1184,7 +1231,7 @@
  GO(wcsxfrm_l, LFppLp)
  GO(wctob, iFu)
  GO(wctomb, iFpi)
-@@ -2492,7 +2772,11 @@
+@@ -2492,7 +2776,11 @@
  GOW(wctrans_l, pFpp)
  GOW(wctype, LFp)
  GOW(wctype_l, LFpp)
@@ -1196,7 +1243,7 @@
  GO(wcwidth, iFi)
  GO(wmemchr, pFpiL)
  GO(wmemcmp, iFppL)
-@@ -2605,7 +2889,7 @@
+@@ -2605,7 +2893,7 @@
  //GOM(xdr_double, iFpp)
  //GOM(xdr_enum, iFpp)
  //GOM(xdr_float, iFpp)
@@ -1205,7 +1252,7 @@
  //GOM(xdr_getcredres, iFpp)
  //GOM(xdr_hyper, iFpp)
  //GOM(xdr_int, iFpp)
-@@ -2640,7 +2924,7 @@
+@@ -2640,7 +2928,7 @@
  //GOM(xdr_short, iFpp)
  //GOM(xdr_sizeof, LFpp)
  //GOM(xdrstdio_create, vFpSu)
@@ -1214,7 +1261,7 @@
  //GOM(xdr_u_char, iFpp)
  //GOM(xdr_u_hyper, iFpp)
  //GOM(xdr_u_int, iFpp)
-@@ -2655,7 +2939,7 @@
+@@ -2655,7 +2943,7 @@
  //GOM(xdr_u_quad_t, iFpp)
  //GOM(xdr_u_short, iFpp)
  //GOM(xdr_vector, iFppuup)
@@ -1223,7 +1270,7 @@
  //GOM(xdr_wrapstring, iFpp)
  #endif
  //GO(xencrypt, 
-@@ -2666,9 +2950,17 @@
+@@ -2666,9 +2954,17 @@
  GOM(__xmknod, iFEipup)
  GOM(__xmknodat, iFEiipup)
  #endif

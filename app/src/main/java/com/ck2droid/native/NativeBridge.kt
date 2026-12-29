@@ -15,7 +15,7 @@ object NativeBridge {
     var box64Loaded: Boolean = false
         private set
 
-    var lastError: String = ""
+    var lastErrorMessage: String = ""
         private set
 
     @JvmStatic
@@ -26,8 +26,8 @@ object NativeBridge {
             System.loadLibrary("c++_shared")
             System.loadLibrary("ck2droid")
         } catch (e: UnsatisfiedLinkError) {
-            lastError = "libck2droid gagal dimuat: ${e.message}"
-            android.util.Log.e("NativeBridge", lastError)
+            lastErrorMessage = "libck2droid gagal dimuat: ${e.message}"
+            android.util.Log.e("NativeBridge", lastErrorMessage)
             return false
         }
 
@@ -43,7 +43,7 @@ object NativeBridge {
         initialized = try {
             nInit(filesDir, cacheDir)
         } catch (t: Throwable) {
-            lastError = t.message ?: "nInit() gagal"
+            lastErrorMessage = t.message ?: "nInit() gagal"
             false
         }
         return initialized

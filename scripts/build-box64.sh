@@ -32,6 +32,17 @@ if [ ! -f "$SRC/CMakeLists.txt" ]; then
   git clone --depth 1 --branch "$BOX64_TAG" https://github.com/ptitSeb/box64.git "$SRC"
 fi
 
+# ── Patch: bionic Android tidak punya pthread_attr_get/setinheritsched dan
+#    pthread_mutexattr_get/setprotocol. Box64 v0.4.4 hanya meng-guard 4 fungsi
+#    itu dengan #ifndef TERMUX (bukan ANDROID), padahal build ANDROID=1 berdiri
+#    sendiri tanpa TERMUX. Samakan perlakuannya dengan #if !defined(TERMUX)
+#    && !defined(ANDROID) seperti yang sudah dipakai di tempat lain.
+THREADS_C="$SRC/src/libtools/threads.c"
+if [ -f "$THREADS_C" ] && grep -q '^#ifndef TERMUX$' "$THREADS_C"; then
+  echo "==> Patch threads.c (guard TERMUX → TERMUX/ANDROID)"
+  sed -i 's/^#ifndef TERMUX$/#if !defined(TERMUX) \&\& !defined(ANDROID)/' "$THREADS_C"
+fi
+
 echo "==> Konfigurasi CMake untuk Android arm64…"
 cmake -S "$SRC" -B "$BUILD" \
   -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" \

@@ -1,21 +1,35 @@
-# M0 — Uji box64 (status)
+# M0/M2 — Uji box64 (status)
 
-Tujuan: pastikan box64 aarch64 bisa menjalankan binary x86_64 statik (`busybox echo hello`) di
-lingkungan seperti perangkat target.
+Tujuan: pastikan box64 aarch64 bisa dibangun untuk Android dan menjalankan binary x86_64
+(`ck2`) di perangkat target.
 
 ## Percobaan 1 — sandbox Android (PRoot Alpine, Infinix Note 12 / Helio G96)
 
 - `apk add cmake build-base` di sandbox terhenti: ruang sisa perangkat ~4 GB, proses di-kill
-  (signal 9) sebelum compilasi box64 dimulai. Belum ada hasil.
-- Rencana berikut (M2): build box64 di GitHub Actions (ubuntu-latest, NDK r26, `-DANDROID=1
-  -DARM64=1`), lalu uji di perangkat lewat app / `adb` atau test JNI `testBox64()`.
+  (signal 9) sebelum compilasi box64 dimulai. Tidak dilanjutkan.
 
-## Yang perlu dibuktikan sebelum M3
+## Percobaan 2 — GitHub Actions + NDK r26.3 (BERHASIL, run 52557412781 / ci-7)
 
-- [ ] `libbox64.so` hasil NDK bisa di-`dlopen` (desain: `useLegacyPackaging=true` + extract
-      native libs → `nativeLibraryDir`, agar lolos W^X Android 10+).
+- box64 **v0.4.4**, NDK 26.3.11579264, `-DARM64=1 -DANDROID=1 -DBAD_SIGNAL=ON -DNOGIT=ON`,
+  `-DANDROID_PLATFORM=android-28`, `-DCMAKE_BUILD_TYPE=Release`.
+- Dua tambalan yang dibutuhkan agar bisa dikompilasi dengan bionic:
+  1. `src/libtools/threads.c`: 4 guard `#ifndef TERMUX` disamakan jadi
+     `#if !defined(TERMUX) && !defined(ANDROID)` (bionic tidak punya
+     `pthread_attr_get/setinheritsched`, `pthread_mutexattr_get/setprotocol`).
+  2. `android-28`: `glob()/globfree()` (dipakai `src/steam.c`) baru ada di API 28.
+- Hasil: `libbox64.so` ELF64 **AArch64, PIE**, interpreter `/system/bin/linker64`,
+  NEEDED hanya `libc.so libm.so libdl.so`; ukuran 22,4 MB setelah strip AGP
+  (72 MB mentah). Terbungkus di `app-debug.apk` ci-7 (12,4 MB).
+- Perubahan runtime: `NativeBridge.init(filesDir, cacheDir, nativeLibraryDir)` tidak lagi
+  `System.loadLibrary("box64")` (box64 = executable, bukan shared lib), melainkan mencari
+  `nativeLibraryDir/libbox64.so`, memanggil `setBox64Binary(path)` (JNI baru), lalu
+  `testBox64()` mengecek izin exec.
+
+## Yang perlu dibuktikan sebelum M3 (uji di perangkat)
+
+- [ ] `nativeLibraryDir/libbox64.so` bisa di-exec dari app (useLegacyPackaging=true) → di APK
+      ci-7 ini yang diuji: Settings harus menampilkan `Box64: Box64 arm64 v0.4.4 nogit`.
 - [ ] box64 menjalankan ELF x86_64 sederhana (kode keluar 0, output benar).
-- [ ] Dynarec aktif (`BOX64_DYNAREC=1`, `BOX64_LOG=1` menunjukkan blok diterjemahkan) di
-      Helio G96 (Cortex-A76/A55, ARMv8.2).
-- [ ] Alternatif tanpa NDK: build box64 statik di Linux aarch64 lalu bundle sebagai
-      `libbox64.so` — hanya dipakai bila jalur NDK gagal.
+- [ ] Dynarec aktif (`BOX64_DYNAREC=1`, `BOX64_LOG=1`) di Helio G96 (Cortex-A76/A55, ARMv8.2).
+- [ ] Catatan: box64 hasil build ini butuh API ≥ 28; di perangkat API 26–27 box64 tidak
+      akan bisa dimuat (app menampilkan pesan gagal, UI lain tetap jalan).

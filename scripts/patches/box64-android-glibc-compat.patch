@@ -1,40 +1,52 @@
 --- a/src/wrapped/wrappedlibc.c
 +++ b/src/wrapped/wrappedlibc.c
-@@ -2382,6 +2382,7 @@
+@@ -2099,6 +2099,8 @@
+         return strlen(strncpy((char*)buf, emu->context->fullpath, sz));
+     }
+     ssize_t ret = readlink((const char*)path, (char*)buf, sz);
++    fprintf(stderr, "[CK2OPEN] readlink(%s) = %d %s ra=0x%lx
++", (const char*)path, (int)ret, (ret<0)?strerror(errno):"", (unsigned long)(*(uintptr_t*)R_RSP));
+     int pid = (ret>0)?isProcAny(path, "exe"):0;
+     if(ret>0 && (pid!=-1) && (strstr(buf, my_context->box64path)==buf)) {
+         int ok = !strcmp(buf, my_context->box64path);
+@@ -2382,6 +2384,8 @@
      }
  
      int ret = open(pathname, flags, mode);
-+    fprintf(stderr, "[CK2OPEN] open(%s, 0x%x) = %d %s\n", (const char*)pathname, (unsigned)flags, ret, (ret<0)?strerror(errno):"");
++    fprintf(stderr, "[CK2OPEN] open(%s, 0x%x) = %d %s ra=0x%lx
++", (const char*)pathname, (unsigned)flags, ret, (ret<0)?strerror(errno):"", (unsigned long)(*(uintptr_t*)R_RSP));
      return ret;
  }
  EXPORT int32_t my___open(x64emu_t* emu, void* pathname, int32_t flags, uint32_t mode) __attribute__((alias("my_open")));
-@@ -2505,7 +2506,11 @@
+@@ -2505,7 +2509,12 @@
          return tmp;
      }
      #endif
 -    return open64(pathname, flags, mode);
 +    {
 +        int ckr = open64(pathname, flags, mode);
-+        fprintf(stderr, "[CK2OPEN] open64(%s, 0x%x) = %d %s\n", (const char*)pathname, (unsigned)flags, ckr, (ckr<0)?strerror(errno):"");
++        fprintf(stderr, "[CK2OPEN] open64(%s, 0x%x) = %d %s ra=0x%lx
++", (const char*)pathname, (unsigned)flags, ckr, (ckr<0)?strerror(errno):"", (unsigned long)(*(uintptr_t*)R_RSP));
 +        return ckr;
 +    }
  }
  
  EXPORT FILE* my_fopen64(x64emu_t* emu, const char* path, const char* mode)
-@@ -2594,7 +2599,11 @@
+@@ -2594,7 +2603,12 @@
      if(isProcSelf(path, "exe")) {
          return fopen64(emu->context->fullpath, mode);
      }
 -    return fopen64(path, mode);
 +    {
 +        FILE* ckf = fopen64(path, mode);
-+        fprintf(stderr, "[CK2OPEN] fopen(%s, %s) = %s\n", path, mode, ckf?"ok":strerror(errno));
++        fprintf(stderr, "[CK2OPEN] fopen(%s, %s) = %s ra=0x%lx
++", path, mode, ckf?"ok":strerror(errno), (unsigned long)(*(uintptr_t*)R_RSP));
 +        return ckf;
 +    }
  }
  EXPORT FILE* my_fopen(x64emu_t* emu, const char* path, const char* mode) __attribute__((alias("my_fopen64")));
  
-@@ -5055,5 +5064,318 @@
+@@ -5055,5 +5069,318 @@
  #define CUSTOM_FINI \
      freeMy();       \
      return;     // do not unload...
@@ -1368,7 +1380,7 @@
                      }
 --- a/src/emu/entrypoint.c
 +++ b/src/emu/entrypoint.c
-@@ -29,6 +29,40 @@
+@@ -29,6 +29,42 @@
      SetRBP(emu, Pop64(emu));    // restore RBP
      emu->quit = 1; // finished!
  }
@@ -1382,11 +1394,13 @@
 +    if(my_context->elfs[0])
 +        MallocHookRun(my_context->elfs[0]);
 +
++    fprintf(stderr, "[CK2OPEN] -- __libc_start_main: run main-elf INIT/INIT_ARRAY --\n");
 +    if(my_context->elfs[0]) {
 +        printf_dump(LOG_DEBUG, "Calling init from main elf (Android __libc_start_main)\n");
 +        RunElfInit(my_context->elfs[0], emu);
 +        MarkElfInitDone(my_context->elfs[0]);
 +    }
++    fprintf(stderr, "[CK2OPEN] -- __libc_start_main: main-elf init selesai, panggil main --\n");
 +    printf_log(LOG_DEBUG, "Transfert to main(%d, %p, %p)=>%p from __libc_start_main\n", my_context->argc, my_context->argv, my_context->envv, main);
 +    Push64(emu, GetRBP(emu));   // set frame pointer
 +    SetRBP(emu, GetRSP(emu));   // save RSP

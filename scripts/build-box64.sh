@@ -47,7 +47,7 @@ echo "==> Konfigurasi CMake untuk Android arm64…"
 cmake -S "$SRC" -B "$BUILD" \
   -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" \
   -DANDROID_ABI=arm64-v8a \
-  -DANDROID_PLATFORM=android-26 \
+  -DANDROID_PLATFORM=android-28 \
   -DCMAKE_BUILD_TYPE=Release \
   -DARM64=1 \
   -DANDROID=1 \

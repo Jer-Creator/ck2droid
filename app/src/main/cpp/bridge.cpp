@@ -64,6 +64,7 @@ Java_com_ck2droid_native_NativeBridge_nInit(JNIEnv* env, jobject, jstring filesD
 
     setenv("BOX64_LD_LIBRARY_PATH", (std::string(fd) + "/box64").c_str(), 1);
     setenv("BOX64_PATH",             (std::string(fd) + "/box64").c_str(), 1);
+    setenv("CK2_FILES_DIR", fd, 1);
     setenv("BOX64_NOBANNER", "1", 1);
     setenv("BOX64_DYNAREC", "1", 1);
     // CK2 Linux: SDL2 + X11 (X server mini menyediakan DISPLAY, lihat docs/PLAN).

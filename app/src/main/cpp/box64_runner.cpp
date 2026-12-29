@@ -25,6 +25,7 @@
 #include <utility>
 #include <sys/wait.h>
 #include <sys/types.h>
+#include <sys/stat.h>
 #include <signal.h>
 #include <fcntl.h>
 
@@ -36,6 +37,7 @@ namespace box64 {
 
 static std::string g_box64_bin;      // path ke binary box64
 static int         g_pid = -1;
+static std::string ensure_executable(const std::string& exe_path, const std::string& home_dir);
 
 // ─── JSON parser minimal (untuk env vars) ───
 static std::map<std::string, std::string> parse_flat_json(const std::string& j) {
@@ -95,6 +97,16 @@ int launch(const std::string& exe, const std::string& workdir,
     // Resolusi env dari JSON
     set_env_from_json(env_json);
 
+    // /storage (FUSE) tidak mengizinkan exec → salin binary ke filesDir/home/bin bila perlu
+    std::string exe_real = exe;
+    {
+        const char* fd = getenv("CK2_FILES_DIR");
+        std::string home = fd ? (std::string(fd) + "/home") : workdir;
+        std::string c = ensure_executable(exe, home);
+        if (c.empty()) { LOGE("cannot make executable: %s", exe.c_str()); return -1; }
+        exe_real = c;
+    }
+
     // Env grafis: CK2 Linux = SDL2 + X11 → X server mini (M3) + gl4es/Zink.
     // (Belum aktif di M1; nilai di bawah adalah target kontrak runtime.)
     if (renderer == 1) {
@@ -103,6 +115,12 @@ int launch(const std::string& exe, const std::string& workdir,
     } else {
         unsetenv("MESA_LOADER_DRIVER_OVERRIDE");
         unsetenv("GALLIUM_DRIVER");
+    }
+    {
+        const char* old = getenv("BOX64_LD_LIBRARY_PATH");
+        std::string libs = (old && *old ? std::string(old) + ":" : std::string()) + workdir + ":" + exe_real.substr(0, exe_real.find_last_of('/'));
+        setenv("BOX64_LD_LIBRARY_PATH", libs.c_str(), 1);
+        setenv("LD_LIBRARY_PATH", libs.c_str(), 1);
     }
     setenv("DISPLAY", ":0", 1);
     setenv("SDL_VIDEODRIVER", "x11", 1);
@@ -120,7 +138,7 @@ int launch(const std::string& exe, const std::string& workdir,
     // Bangun argv: box64 [args] <exe> [rflag] [res] [fullscreen] [extra]
     std::vector<std::string> args;
     args.push_back(g_box64_bin.empty() ? "box64" : g_box64_bin);
-    args.push_back(exe);
+    args.push_back(exe_real);
     (void)rflag; (void)sflag; (void)resflag; (void)xflag;
     (void)renderer;
     // CK2 Linux tidak memakai flag Unity; argumen tambahan diteruskan apa adanya.
@@ -131,7 +149,7 @@ int launch(const std::string& exe, const std::string& workdir,
     for (auto& a : args) argv.push_back(const_cast<char*>(a.c_str()));
     argv.push_back(nullptr);
 
-    LOGI("Launching: %s", exe.c_str());
+    LOGI("Launching: %s", exe_real.c_str());
     pid_t pid = fork();
     if (pid < 0) {
         LOGE("fork() gagal: %s", strerror(errno));
@@ -173,6 +191,36 @@ bool alive(int pid) {
 
 int current_pid() { return g_pid; }
 
+
+
+// ─── Salin binary ke penyimpanan internal bila tidak bisa di-exec (mis. /storage FUSE) ───
+// /storage/emulated/0 dipasang dengan flag tanpa izin exec → box64 menolak "is not an executable file".
+// Salinan ditaruh di home_dir/bin/<nama> lalu di-chmod 0755; data game tetap dibaca dari game_dir.
+static std::string ensure_executable(const std::string& exe_path, const std::string& home_dir) {
+    if (access(exe_path.c_str(), X_OK) == 0) return exe_path;
+    std::string dir = home_dir + "/bin";
+    mkdir(dir.c_str(), 0700);
+    std::string name = exe_path.substr(exe_path.find_last_of('/') + 1);
+    std::string dst = dir + "/" + name;
+    struct stat st_src{}, st_dst{};
+    if (stat(exe_path.c_str(), &st_src) == 0 && stat(dst.c_str(), &st_dst) == 0
+        && st_src.st_size == st_dst.st_size && access(dst.c_str(), X_OK) == 0) {
+        return dst;
+    }
+    FILE* in = fopen(exe_path.c_str(), "rb");
+    if (!in) return "";
+    FILE* out = fopen(dst.c_str(), "wb");
+    if (!out) { fclose(in); return ""; }
+    char buf[1 << 16];
+    size_t n;
+    while ((n = fread(buf, 1, sizeof(buf), in)) > 0) {
+        if (fwrite(buf, 1, n, out) != n) { fclose(in); fclose(out); unlink(dst.c_str()); return ""; }
+    }
+    fclose(in);
+    fclose(out);
+    chmod(dst.c_str(), 0755);
+    return access(dst.c_str(), X_OK) == 0 ? dst : "";
+}
 
 // ─── M3.1: jalankan binary x86_64 dengan cwd + env tambahan + timeout ───
 std::string run_x64_cmd(const std::string& exe_path, const std::string& workdir,
@@ -246,8 +294,11 @@ std::string run_x64_cmd(const std::string& exe_path, const std::string& workdir,
 // ─── M3.1: uji ck2 dengan rootfs glibc guest (tanpa X server) ───
 std::string run_ck2_test(const std::string& game_dir, const std::string& lib_dir,
                          const std::string& home_dir, int timeout_sec) {
-    std::string exe = game_dir + "/ck2";
-    std::string libs = lib_dir + ":" + game_dir;
+    std::string exe = ensure_executable(game_dir + "/ck2", home_dir);
+    if (exe.empty()) {
+        return "ERROR: tidak bisa menyalin ck2 ke penyimpanan internal (akses/tulis gagal)\n";
+    }
+    std::string libs = lib_dir + ":" + game_dir + ":" + exe.substr(0, exe.find_last_of('/'));
     std::vector<std::pair<std::string, std::string>> envs = {
         {"BOX64_LD_LIBRARY_PATH", libs},
         {"LD_LIBRARY_PATH", libs},

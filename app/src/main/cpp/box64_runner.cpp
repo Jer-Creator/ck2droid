@@ -30,6 +30,10 @@
 #include <fcntl.h>
 #include <dirent.h>
 
+// ─── M3.3: X server mini in-process (xserver.c) ───
+extern "C" int xs_start(int width, int height);
+extern "C" void xs_stop(void);
+
 #define TAG "CK2Droid-Box64"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO,  TAG, __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, TAG, __VA_ARGS__)
@@ -253,10 +257,6 @@ static std::string ensure_executable(const std::string& exe_path, const std::str
     }
     return access(dst.c_str(), X_OK) == 0 ? dst : "";
 }
-
-// ─── M3.3: X server mini in-process (xserver.c) ───
-extern "C" int xs_start(int width, int height);
-extern "C" void xs_stop(void);
 
 // ─── M3.1: jalankan binary x86_64 dengan cwd + env tambahan + timeout ───
 std::string run_x64_cmd(const std::string& exe_path, const std::string& workdir,

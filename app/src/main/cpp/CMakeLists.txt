@@ -10,6 +10,7 @@ set(CK2_SOURCES
     bridge.cpp
     box64_runner.cpp
     sdl_shim.cpp
+    xserver.c
     proc_utils.cpp
     fps_monitor.cpp
 )

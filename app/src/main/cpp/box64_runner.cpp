@@ -126,7 +126,18 @@ int launch(const std::string& exe, const std::string& workdir,
         setenv("BOX64_LD_LIBRARY_PATH", libs.c_str(), 1);
         setenv("LD_LIBRARY_PATH", libs.c_str(), 1);
     }
-    setenv("DISPLAY", ":0", 1);
+    {
+        int w = 1280, h = 720;
+        size_t xp = res.find('x');
+        if (xp != std::string::npos) {
+            w = atoi(res.substr(0, xp).c_str());
+            h = atoi(res.substr(xp + 1).c_str());
+        }
+        if (w < 320) w = 1280;
+        if (h < 240) h = 720;
+        if (xs_start(w, h) != 0) LOGE("xs_start gagal");
+    }
+    setenv("DISPLAY", "127.0.0.1:0", 1);
     setenv("SDL_VIDEODRIVER", "x11", 1);
     setenv("SDL_AUDIODRIVER", "pulse", 1);
     setenv("SDL_TOUCH_MOUSE_EVENTS", "0", 1);   // sentuhan ditangani Ck2TouchHandler
@@ -243,6 +254,10 @@ static std::string ensure_executable(const std::string& exe_path, const std::str
     return access(dst.c_str(), X_OK) == 0 ? dst : "";
 }
 
+// ─── M3.3: X server mini in-process (xserver.c) ───
+extern "C" int xs_start(int width, int height);
+extern "C" void xs_stop(void);
+
 // ─── M3.1: jalankan binary x86_64 dengan cwd + env tambahan + timeout ───
 std::string run_x64_cmd(const std::string& exe_path, const std::string& workdir,
                         const std::vector<std::string>& args,
@@ -319,6 +334,7 @@ static const char* EMULATED_LIBS =
 // ─── M3.1: uji ck2 dengan rootfs glibc guest (tanpa X server) ───
 std::string run_ck2_test(const std::string& game_dir, const std::string& lib_dir,
                          const std::string& home_dir, int timeout_sec) {
+    if (xs_start(1280, 720) != 0) LOGE("xs_start gagal");
     std::string exe = ensure_executable(game_dir + "/ck2", home_dir);
     if (exe.empty()) {
         return "ERROR: tidak bisa menyalin ck2 ke penyimpanan internal (akses/tulis gagal)\n";
@@ -338,7 +354,7 @@ std::string run_ck2_test(const std::string& game_dir, const std::string& lib_dir
         {"XDG_DATA_HOME", home_dir + "/.local/share"},
         {"XDG_CONFIG_HOME", home_dir + "/.config"},
         {"TMPDIR", home_dir + "/tmp"},
-        {"DISPLAY", ":0"},
+        {"DISPLAY", "127.0.0.1:0"},
         {"BOX64_NOBANNER", "0"},
         {"BOX64_LOG", "1"},   // diagnostik: cetak baris "Error loading needed lib X"
         {"BOX64_SHOWSEGV", "1"},

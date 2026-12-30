@@ -18,7 +18,16 @@
      return r;
  }
  EXPORT int my_lstat64(x64emu_t *emu, void* filename, void* buf) __attribute__((alias("my_lstat")));
-@@ -2099,6 +2103,8 @@
+@@ -2096,9 +2100,17 @@
+ {
+     if(isProcSelf((const char*)path, "exe")) {
+         // special case for self...
++        const char* ck_real = getenv("CK2_REAL_EXE");
++        if(ck_real && ck_real[0]) {
++            const char* ck_r = ck_real;
++            if(strlen(ck_real) > sz) ck_r = "";
++            return strlen(strncpy((char*)buf, ck_r, sz));
++        }
          return strlen(strncpy((char*)buf, emu->context->fullpath, sz));
      }
      ssize_t ret = readlink((const char*)path, (char*)buf, sz);
@@ -27,7 +36,7 @@
      int pid = (ret>0)?isProcAny(path, "exe"):0;
      if(ret>0 && (pid!=-1) && (strstr(buf, my_context->box64path)==buf)) {
          int ok = !strcmp(buf, my_context->box64path);
-@@ -2382,6 +2388,8 @@
+@@ -2382,6 +2394,8 @@
      }
  
      int ret = open(pathname, flags, mode);
@@ -36,7 +45,7 @@
      return ret;
  }
  EXPORT int32_t my___open(x64emu_t* emu, void* pathname, int32_t flags, uint32_t mode) __attribute__((alias("my_open")));
-@@ -2505,7 +2513,12 @@
+@@ -2505,7 +2519,12 @@
          return tmp;
      }
      #endif
@@ -50,7 +59,7 @@
  }
  
  EXPORT FILE* my_fopen64(x64emu_t* emu, const char* path, const char* mode)
-@@ -2594,7 +2607,12 @@
+@@ -2594,7 +2613,12 @@
      if(isProcSelf(path, "exe")) {
          return fopen64(emu->context->fullpath, mode);
      }
@@ -64,7 +73,7 @@
  }
  EXPORT FILE* my_fopen(x64emu_t* emu, const char* path, const char* mode) __attribute__((alias("my_fopen64")));
  
-@@ -5055,5 +5073,390 @@
+@@ -5055,5 +5079,390 @@
  #define CUSTOM_FINI \
      freeMy();       \
      return;     // do not unload...

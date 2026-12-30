@@ -106,6 +106,9 @@ int launch(const std::string& exe, const std::string& workdir,
         std::string c = ensure_executable(exe, home);
         if (c.empty()) { LOGE("cannot make executable: %s", exe.c_str()); return -1; }
         exe_real = c;
+        // PhysFS menolak symlink di komponen path: base dir diambil dari readlink("/proc/self/exe").
+        // Arahkan ke ck2 asli di folder game supaya PhysFS memakai folder asli (tanpa symlink).
+        setenv("CK2_REAL_EXE", exe.c_str(), 1);
     }
 
     // Env grafis: CK2 Linux = SDL2 + X11 → X server mini (M3) + gl4es/Zink.
@@ -340,6 +343,9 @@ std::string run_ck2_test(const std::string& game_dir, const std::string& lib_dir
         {"BOX64_LOG", "1"},   // diagnostik: cetak baris "Error loading needed lib X"
         {"BOX64_SHOWSEGV", "1"},
         {"BOX64_SHOWBT", "0"},
+        // PhysFS menolak path yang mengandung symlink (base dir diambil dari /proc/self/exe).
+        // Redirect readlink("/proc/self/exe") ke ck2 di folder game asli (tanpa symlink).
+        {"CK2_REAL_EXE", game_dir + "/ck2"},
     };
     std::vector<std::string> args;
     return run_x64_cmd(exe, game_dir, args, envs, timeout_sec * 1000);

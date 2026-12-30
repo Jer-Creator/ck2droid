@@ -410,6 +410,7 @@ class MainActivity : AppCompatActivity() {
                     val home = File(filesDir, "home").apply { mkdirs() }
                     File(home, "tmp").mkdirs()
                     result = NativeBridge.runCk2Test(detection.gamePath, libDir.absolutePath, home.absolutePath, 25)
+                    result += dumpUserDir(home)
                 }
             } catch (t: Throwable) {
                 result = "ERROR: ${t.javaClass.simpleName}: ${t.message}"
@@ -420,6 +421,40 @@ class MainActivity : AppCompatActivity() {
                 showLogDialog("Tes ck2 (glibc, tanpa layar)", sb.toString(), result, "ck2-test.log")
             }
         }.start()
+    }
+
+    /**
+     * Dump isi folder user game (~/.paradoxinteractive) setelah tes: daftar berkas +
+     * isi berkas teks kecil (log/settings) — untuk melihat apa yang ditulis game.
+     */
+    private fun dumpUserDir(home: File): String {
+        val root = File(home, ".paradoxinteractive")
+        if (!root.exists()) return "\n[userdir] tidak ada: ${root.absolutePath}\n"
+        val sb = StringBuilder("\n[userdir] ${root.absolutePath}\n")
+        var count = 0
+        fun walk(f: File, depth: Int) {
+            if (count > 80) return
+            val kids = f.listFiles() ?: return
+            for (k in kids.sortedBy { it.name }) {
+                count++
+                val rel = k.absolutePath.removePrefix(root.parentFile!!.absolutePath)
+                if (k.isDirectory) {
+                    sb.append("  ".repeat(depth)).append("D ").append(rel).append("\n")
+                    walk(k, depth + 1)
+                } else {
+                    sb.append("  ".repeat(depth)).append("F ").append(rel).append(" (").append(k.length()).append(" B)\n")
+                    val name = k.name.lowercase()
+                    if (k.length() in 1..8192 && (name.endsWith(".log") || name.endsWith(".txt") || name.endsWith(".settings"))) {
+                        try {
+                            val txt = k.readText().takeLast(1500)
+                            sb.append("--- ").append(k.name).append(" ---\n").append(txt).append("\n--- end ---\n")
+                        } catch (_: Exception) {}
+                    }
+                }
+            }
+        }
+        walk(root, 0)
+        return sb.toString()
     }
 
     /**

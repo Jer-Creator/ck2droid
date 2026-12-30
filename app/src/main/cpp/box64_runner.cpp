@@ -59,6 +59,39 @@ static std::string xs_probe() {
 // ─── M3.3: X server mini in-process (xserver.c) ───
 extern "C" int xs_start(int width, int height);
 extern "C" void xs_stop(void);
+extern "C" int xs_stats(char* out, int n);
+
+// Telemetri: baca /proc/<pid>/stat → state, utime+stime (dtk CPU), jumlah thread.
+static void ck2_proc_stat(pid_t pid, char* state, double* cpu_sec, int* threads)
+{
+    *state = '?'; *cpu_sec = -1; *threads = -1;
+    char path[64];
+    snprintf(path, sizeof(path), "/proc/%d/stat", (int)pid);
+    FILE* f = fopen(path, "r");
+    if (!f) return;
+    char line[1024];
+    size_t n = fread(line, 1, sizeof(line) - 1, f);
+    fclose(f);
+    line[n] = 0;
+    char* p = strrchr(line, ')');
+    if (!p || p[1] != ' ' || p[2] == 0) return;
+    *state = p[2];
+    // token setelah ") ": 0=state 1=ppid ... 11=utime 12=stime ... 17=num_threads
+    int idx = 0;
+    char* save = nullptr;
+    for (char* t = strtok_r(p + 2, " ", &save); t; t = strtok_r(nullptr, " ", &save), idx++) {
+        if (idx == 11) { /* utime */ 
+            long long v = atoll(t);
+            *cpu_sec = (double)v / 100.0;   // USER_HZ = 100
+        } else if (idx == 12) {
+            long long v = atoll(t);
+            if (*cpu_sec >= 0) *cpu_sec += (double)v / 100.0;
+        } else if (idx == 17) {
+            *threads = atoi(t);
+            break;
+        }
+    }
+}
 
 #define TAG "CK2Droid-Box64"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO,  TAG, __VA_ARGS__)
@@ -323,12 +356,25 @@ std::string run_x64_cmd(const std::string& exe_path, const std::string& workdir,
     std::string out;
     char buf[4096];
     bool timed_out = false;
+    std::string progress;
+    int next_progress = 5000;
     struct timespec t0, t1;
     clock_gettime(CLOCK_MONOTONIC, &t0);
     for (;;) {
         clock_gettime(CLOCK_MONOTONIC, &t1);
         int elapsed = (int)((t1.tv_sec - t0.tv_sec) * 1000 + (t1.tv_nsec - t0.tv_nsec) / 1000000);
         int left = timeout_ms - elapsed;
+        if (elapsed >= next_progress) {   // telemetri tiap 5 dtk: CPU vs X traffic
+            next_progress += 5000;
+            char st = '?'; double cpu = -1; int thr = -1;
+            ck2_proc_stat(pid, &st, &cpu, &thr);
+            char xs[160] = {0};
+            xs_stats(xs, sizeof(xs));
+            char line[400];
+            snprintf(line, sizeof(line), "[t+%ds] ck2 state=%c cpu=%.1fs threads=%d | xs: %s\n",
+                     elapsed / 1000, st, cpu, thr, xs);
+            progress += line;
+        }
         if (left <= 0) { timed_out = true; break; }
         struct pollfd p{ pfd[0], POLLIN, 0 };
         int pr = poll(&p, 1, left);
@@ -349,6 +395,7 @@ std::string run_x64_cmd(const std::string& exe_path, const std::string& workdir,
     else if (WIFSIGNALED(status)) res = "signal=" + std::to_string(WTERMSIG(status)) + "\n";
     else res = "status=?\n";
     res += out;
+    if (!progress.empty()) res += "\n[progres]\n" + progress;
     if (res.size() > 128 * 1024) res.resize(128 * 1024);
     return res;
 }

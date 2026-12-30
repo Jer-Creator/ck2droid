@@ -186,6 +186,10 @@ static struct {
     uint32_t root, root_cmap;
     uint32_t visual_id;
     int depth;
+    volatile unsigned long req_count;      /* total request diproses (statistik) */
+    volatile unsigned long cli_total;      /* total klien yang pernah diterima */
+    volatile unsigned long op_count[256];  /* frekuensi tiap opcode */
+    volatile unsigned long ev_sent;        /* total event terkirim */
 } S;
 
 /* atom predefinisi (1..68) */
@@ -399,6 +403,8 @@ static void handle_request(Client *c, const uint8_t *r, uint32_t words)
     c->seq++;   /* nomor urut request (dipakai reply/event/error) */
     const uint8_t op = r[0];
     const uint8_t d1 = r[1];
+    S.req_count++;
+    S.op_count[op]++;
     if (getenv("XS_TRACE")) XLOG("op=%u d1=%u words=%u", op, d1, words);
     Buf b;
     memset(&b, 0, sizeof(b));
@@ -1415,7 +1421,7 @@ static void *server_thread(void *arg)
                 int slot = -1;
                 for (int i = 0; i < XS_MAX_CLIENTS; i++) if (!S.cl[i].used) { slot = i; break; }
                 if (slot < 0) close(fd);
-                else { Client *c = &S.cl[slot]; memset(c, 0, sizeof(*c)); c->used = 1; c->fd = fd; c->id_base = 0; XLOG("client accepted (tcp)"); }
+                else { Client *c = &S.cl[slot]; memset(c, 0, sizeof(*c)); c->used = 1; c->fd = fd; c->id_base = 0; XLOG("client accepted (tcp)"); S.cli_total++; }
             }
         }
         int base = 1;
@@ -1426,7 +1432,7 @@ static void *server_thread(void *arg)
                     int slot = -1;
                     for (int i = 0; i < XS_MAX_CLIENTS; i++) if (!S.cl[i].used) { slot = i; break; }
                     if (slot < 0) close(fd);
-                    else { Client *c = &S.cl[slot]; memset(c, 0, sizeof(*c)); c->used = 1; c->fd = fd; c->id_base = 0; XLOG("client accepted (unix)"); }
+                    else { Client *c = &S.cl[slot]; memset(c, 0, sizeof(*c)); c->used = 1; c->fd = fd; c->id_base = 0; XLOG("client accepted (unix)"); S.cli_total++; }
                 }
             }
             base = 2;
@@ -1505,6 +1511,18 @@ int xs_start(int width, int height)
     if (pthread_create(&S.thr, NULL, server_thread, NULL) != 0) { XLOG("pthread_create gagal"); S.running = 0; return -1; }
     XLOG("started %dx%d", S.w, S.h);
     return 0;
+}
+
+/* Statistik singkat untuk diagnosa (dipanggil dari thread lain). */
+int xs_stats(char *out, int n)
+{
+    if (!out || n <= 0) return 0;
+    int live = 0, mapped = 0;
+    for (int i = 0; i < XS_MAX_CLIENTS; i++) if (S.cl[i].used) live++;
+    for (int i = 0; i < XS_MAX_WINS; i++) if (S.wins[i].used && S.wins[i].mapped) mapped++;
+    return snprintf(out, n,
+        "req=%lu clients=%d/%lu win_mapped=%d",
+        S.req_count, live, S.cli_total, mapped);
 }
 
 void xs_stop(void)

@@ -185,6 +185,8 @@ std::string version() {
 
 void set_box64_binary(const std::string& path) { g_box64_bin = path; }
 
+static std::string native_gl_dir(const std::string& home_dir);
+
 int launch(const std::string& exe, const std::string& workdir,
            int renderer, const std::string& res, bool fullscreen,
            const std::string& extra_args, const std::string& env_json) {
@@ -238,6 +240,14 @@ int launch(const std::string& exe, const std::string& workdir,
     setenv("LIBGL_ES", "2", 1);                  // gl4es: target GLES 2
     setenv("LIBGL_GL", "21", 1);                 // gl4es: expose OpenGL 2.1
     setenv("LIBGL_NOERROR", "1", 1);
+    setenv("LIBGL_FB", "2", 1);
+    {
+        const char* fd = getenv("CK2_FILES_DIR");
+        std::string home = fd ? (std::string(fd) + "/home") : workdir;
+        std::string ngl = native_gl_dir(home);
+        setenv("CK2_NATIVE_LIBS", ngl.c_str(), 1);
+        LOGI("native gl dir: %s", ngl.c_str());
+    }
     std::string sflag = "-screen-fullscreen 0";
     std::string resflag = "-screen-width " + res.substr(0, res.find('x'))
                         + " -screen-height " + res.substr(res.find('x') + 1);
@@ -462,6 +472,27 @@ std::string run_x64_cmd(const std::string& exe_path, const std::string& workdir,
 static const char* EMULATED_LIBS =
     "libGL.so.1:libGLU.so.1:libGLX.so.0:libX11-xcb.so.1:libX11.so.6:libXau.so.6:libXcomposite.so.1:libXcursor.so.1:libXdamage.so.1:libXdmcp.so.6:libXext.so.6:libXfixes.so.3:libXi.so.6:libXinerama.so.1:libXrandr.so.2:libXrender.so.1:libXss.so.1:libXtst.so.6:libXxf86vm.so.1:libasound.so.2:libpulse-simple.so.0:libpulse.so.0:libxcb.so.1:libbsd.so.0:libuuid.so.1:libz.so.1:libnsl.so.1:libutil.so.1";
 
+
+// ─── M3.4: lib native Android dengan nama glibc (libEGL.so.1, libGLESv2.so.2) ───
+// box64 me-wrap libEGL/libGLESv2 Android (gl4es butuh keduanya), tapi bionic
+// hanya punya libEGL.so / libGLESv2.so. Symlink di dir sendiri lalu box64
+// diarahkan lewat env CK2_NATIVE_LIBS (patch wrappedlib_init.h).
+static std::string native_gl_dir(const std::string& home_dir) {
+    std::string dir = home_dir + "/nativegl";
+    mkdir(dir.c_str(), 0700);
+    struct { const char* link; const char* target; } pairs[] = {
+        {"libEGL.so.1", "/system/lib64/libEGL.so"},
+        {"libGLESv2.so.2", "/system/lib64/libGLESv2.so"},
+        {"libGLESv1_CM.so.1", "/system/lib64/libGLESv1_CM.so"},
+    };
+    for (auto& pr : pairs) {
+        std::string ln = dir + "/" + pr.link;
+        unlink(ln.c_str());
+        if (access(pr.target, R_OK) == 0) symlink(pr.target, ln.c_str());
+    }
+    return dir;
+}
+
 // ─── M3.1: uji ck2 dengan rootfs glibc guest (tanpa X server) ───
 std::string run_ck2_test(const std::string& game_dir, const std::string& lib_dir,
                          const std::string& home_dir, int timeout_sec) {
@@ -474,6 +505,7 @@ std::string run_ck2_test(const std::string& game_dir, const std::string& lib_dir
         return "ERROR: tidak bisa menyalin ck2 ke penyimpanan internal (akses/tulis gagal)\n";
     }
     std::string libs = lib_dir + ":" + game_dir + ":" + exe.substr(0, exe.find_last_of('/'));
+    std::string ngl = native_gl_dir(home_dir);
     std::vector<std::pair<std::string, std::string>> envs = {
         {"BOX64_LD_LIBRARY_PATH", libs},
         {"LD_LIBRARY_PATH", libs},
@@ -491,6 +523,11 @@ std::string run_ck2_test(const std::string& game_dir, const std::string& lib_dir
         {"DISPLAY", "127.0.0.1:0"},
         {"BOX64_NOBANNER", "0"},
         {"BOX64_LOG", "1"},   // diagnostik: cetak baris "Error loading needed lib X"
+        {"CK2_NATIVE_LIBS", ngl},        // libEGL.so.1 / libGLESv2.so.2 -> /system/lib64
+        {"LIBGL_FB", "2"},               // gl4es: framebuffer + FBO, blit ke window X (XPutImage)
+        {"LIBGL_ES", "2"},               // gl4es: backend GLES2
+        {"LIBGL_GL", "21"},              // gl4es: ekspos OpenGL 2.1
+        {"LIBGL_NOERROR", "1"},
         {"BOX64_SHOWSEGV", "1"},
         {"BOX64_SHOWBT", "1"},  // dump backtrace guest saat sinyal (diagnosa timeout),
         // PhysFS menolak path yang mengandung symlink (base dir diambil dari /proc/self/exe).

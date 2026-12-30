@@ -74,6 +74,12 @@ jobs:
           ls app/src/main/assets/rootfs/lib | wc -l
           du -sh app/src/main/assets/rootfs/lib
 
+      - name: Build gl4es x86_64 (guest libGL.so.1 -> GLX client + EGL/GLES2)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libx11-dev
+          sh scripts/build-gl4es-x64.sh
+
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
 

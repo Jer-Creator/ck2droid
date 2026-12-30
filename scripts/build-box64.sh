@@ -55,6 +55,31 @@ if [ -f "$GLIBC_PATCH" ] && ! grep -q 'GOM(__errno_location' "$SRC/src/wrapped/w
     || patch -p1 -d "$SRC" -i "$(pwd)/$GLIBC_PATCH"
 fi
 
+# ── Patch: lib native Android tidak ada dengan nama glibc (libEGL.so.1,
+#    libGLESv2.so.2). Bionic dlopen("libEGL.so.1") gagal. Fallback: bila env
+#    CK2_NATIVE_LIBS=<dir> diset, coba dlopen(<dir>/<name>) dulu (di situ
+#    dipasang symlink libEGL.so.1 -> /system/lib64/libEGL.so).
+python3 - <<'PYPATCH'
+p = ".deps-cache/box64/src/wrapped/wrappedlib_init.h"
+s = open(p).read()
+if "CK2_NATIVE_LIBS" not in s:
+    old = "        lib->w.lib = dlopen(MAPNAME(Name), RTLD_LAZY | RTLD_GLOBAL);"
+    new = ("        lib->w.lib = NULL;\n"
+           "        { const char* ck2nd = getenv(\"CK2_NATIVE_LIBS\");\n"
+           "          if(ck2nd) { char ck2path[1024];\n"
+           "            snprintf(ck2path, sizeof(ck2path), \"%s/%s\", ck2nd, MAPNAME(Name));\n"
+           "            lib->w.lib = dlopen(ck2path, RTLD_LAZY | RTLD_GLOBAL); } }\n"
+           "        if(!lib->w.lib) lib->w.lib = dlopen(MAPNAME(Name), RTLD_LAZY | RTLD_GLOBAL);")
+    assert old in s, "anchor dlopen tidak ditemukan di wrappedlib_init.h"
+    s = s.replace(old, new, 1)
+    if "#include <stdio.h>" not in s.split("#define")[0]:
+        s = "#include <stdio.h>\n#include <stdlib.h>\n" + s
+    open(p, "w").write(s)
+    print("    patch wrappedlib_init.h OK")
+else:
+    print("    patch wrappedlib_init.h sudah ada")
+PYPATCH
+
 echo "==> Konfigurasi CMake untuk Android arm64…"
 cmake -S "$SRC" -B "$BUILD" \
   -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" \

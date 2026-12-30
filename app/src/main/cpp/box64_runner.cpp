@@ -112,7 +112,13 @@ static int ck2_thread_summary(pid_t pid, double* cpu_total, int* nthreads, int* 
         (*nthreads)++;
         *cpu_total += cpu;
         if (st == 'R') (*nrun)++;
-        if (cpu > best_cpu) { best_cpu = cpu; best_tid = tid; *heaviest_state = st; }
+        // utamakan thread bersatus R (sedang jalan) dengan CPU terbesar
+        bool better = false;
+        if (best_tid < 0) better = true;
+        else if (st == 'R' && *heaviest_state != 'R') better = true;
+        else if (st == 'R' && *heaviest_state == 'R' && cpu > best_cpu) better = true;
+        else if (st != 'R' && *heaviest_state != 'R' && cpu > best_cpu) better = true;
+        if (better) { best_cpu = cpu; best_tid = tid; *heaviest_state = st; }
     }
     closedir(d);
     return best_tid;
@@ -403,7 +409,7 @@ std::string run_x64_cmd(const std::string& exe_path, const std::string& workdir,
         if (left <= 0) { timed_out = true; break; }
         struct pollfd p{ pfd[0], POLLIN, 0 };
         int pr = poll(&p, 1, left > 500 ? 500 : left);
-        if (pr == 0) { timed_out = true; break; }
+        if (pr == 0) continue;   // poll habis 500ms: bukan timeout total, lanjut (elapsed dicek di atas)
         if (pr < 0) { if (errno == EINTR) continue; break; }
         ssize_t n = read(pfd[0], buf, sizeof(buf));
         if (n <= 0) break;
@@ -414,6 +420,8 @@ std::string run_x64_cmd(const std::string& exe_path, const std::string& workdir,
         // + "EmulatedBT" (backtrace guest, perlu BOX64_SHOWBT=1) sebelum proses mati.
         double hc = 0; int hthr = 0, hrun = 0; char hst = '?';
         int tid = ck2_thread_summary(pid, &hc, &hthr, &hrun, &hst);
+        progress += "[sampler] dump guest tid=" + std::to_string(tid) + " state=" + hst +
+                    " cpu=" + std::to_string(hc).substr(0,5) + "s\n";
         if (tid > 0) kill((pid_t)tid, SIGSEGV);
         else kill(pid, SIGSEGV);
         struct timespec tw0, tw1;

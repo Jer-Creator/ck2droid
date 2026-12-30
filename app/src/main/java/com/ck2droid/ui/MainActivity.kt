@@ -420,7 +420,7 @@ class MainActivity : AppCompatActivity() {
                     sb.appendLine("rootfs = ${libDir.absolutePath} (${RootfsInstaller.count(libDir)} lib)")
                     val home = File(filesDir, "home").apply { mkdirs() }
                     File(home, "tmp").mkdirs()
-                    result = NativeBridge.runCk2Test(detection.gamePath, libDir.absolutePath, home.absolutePath, 90)
+                    result = NativeBridge.runCk2Test(detection.gamePath, libDir.absolutePath, home.absolutePath, 120)
                     result += dumpUserDir(home)
                 }
             } catch (t: Throwable) {

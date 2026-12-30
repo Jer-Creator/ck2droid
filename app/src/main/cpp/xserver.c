@@ -1148,8 +1148,26 @@ static void handle_request(Client *c, const uint8_t *r, uint32_t words)
         RFINISH(c, &b);
         break;
     }
+    case 102: break; /* ChangeKeyboardControl (auto-repeat dll: no-op) */
     case 104: break; /* Bell */
     case 105: break; /* ChangePointerControl */
+    case 6: break;   /* ChangeSaveSet */
+    case 13: break;  /* CirculateWindow */
+    case 30: break;  /* ChangeActivePointerGrab */
+    case 33: break;  /* GrabKey */
+    case 34: break;  /* UngrabKey */
+    case 57: break;  /* CopyGC */
+    case 58: break;  /* SetDashes */
+    case 59: break;  /* SetClipRectangles */
+    case 63: break;  /* CopyPlane */
+    case 74: case 75: case 76: case 77: break; /* PolyText8/16, ImageText8/16 (tidak digambar) */
+    case 39: { /* GetMotionEvents: selalu kosong */
+        RSTART(c, &b, 1);
+        buf_u32(&b, 0);
+        buf_pad(&b, 20);
+        RFINISH(c, &b);
+        break;
+    }
     case 107: break; /* SetScreenSaver */
     case 109: break; /* ChangeHosts */
     case 110: { /* ListHosts */

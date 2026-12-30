@@ -29,6 +29,32 @@
 #include <signal.h>
 #include <fcntl.h>
 #include <dirent.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+
+
+// Diagnostik M3.3c: uji koneksi native (arm64/app) ke X server mini 127.0.0.1:6000.
+// Memisahkan masalah "socket diblokir Android" dari "guest x86_64 gagal connect".
+static std::string xs_probe() {
+    int s = socket(AF_INET, SOCK_STREAM, 0);
+    if (s < 0) return std::string("[xprobe] socket gagal: ") + strerror(errno);
+    struct sockaddr_in a;
+    memset(&a, 0, sizeof(a));
+    a.sin_family = AF_INET;
+    a.sin_port = htons(6000);
+    inet_pton(AF_INET, "127.0.0.1", &a.sin_addr);
+    int r = connect(s, (struct sockaddr*)&a, sizeof(a));
+    if (r != 0) { int e = errno; close(s); return std::string("[xprobe] connect gagal: ") + strerror(e); }
+    struct timeval tv; tv.tv_sec = 1; tv.tv_usec = 0;
+    setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+    unsigned char b[8] = {0};
+    ssize_t n = read(s, b, 8);
+    close(s);
+    char buf[128];
+    snprintf(buf, sizeof(buf), "[xprobe] connect OK, baca %zd byte, reply[0]=0x%02x", n, n > 0 ? b[0] : 0);
+    return std::string(buf);
+}
 
 // ─── M3.3: X server mini in-process (xserver.c) ───
 extern "C" int xs_start(int width, int height);
@@ -337,6 +363,7 @@ std::string run_ck2_test(const std::string& game_dir, const std::string& lib_dir
     std::string xs_log = home_dir + "/../xs.log";
     setenv("XS_LOG", xs_log.c_str(), 1);
     if (xs_start(1280, 720) != 0) LOGE("xs_start gagal");
+    std::string probe = xs_probe() + "\n";
     std::string exe = ensure_executable(game_dir + "/ck2", home_dir);
     if (exe.empty()) {
         return "ERROR: tidak bisa menyalin ck2 ke penyimpanan internal (akses/tulis gagal)\n";
@@ -366,7 +393,7 @@ std::string run_ck2_test(const std::string& game_dir, const std::string& lib_dir
         {"CK2_REAL_EXE", game_dir + "/ck2"},
     };
     std::vector<std::string> args;
-    std::string out = run_x64_cmd(exe, game_dir, args, envs, timeout_sec * 1000);
+    std::string out = probe + run_x64_cmd(exe, game_dir, args, envs, timeout_sec * 1000);
     {
         // tempelkan log X server mini (kalau ada) ke hasil tes
         std::string xs;

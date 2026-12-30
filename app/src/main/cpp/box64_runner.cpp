@@ -93,6 +93,31 @@ static void ck2_proc_stat(pid_t pid, char* state, double* cpu_sec, int* threads)
     }
 }
 
+// Ringkasan thread: total CPU proses, jumlah thread, thread terberat (paling banyak CPU).
+static int ck2_thread_summary(pid_t pid, double* cpu_total, int* nthreads, int* nrun, char* heaviest_state)
+{
+    *cpu_total = 0; *nthreads = 0; *nrun = 0; *heaviest_state = '?';
+    char dir[64];
+    snprintf(dir, sizeof(dir), "/proc/%d/task", (int)pid);
+    DIR* d = opendir(dir);
+    if (!d) return -1;
+    int best_tid = -1; double best_cpu = -1;
+    struct dirent* e;
+    while ((e = readdir(d)) != nullptr) {
+        if (e->d_name[0] < '0' || e->d_name[0] > '9') continue;
+        int tid = atoi(e->d_name);
+        char st = '?'; double cpu = -1; int thr = -1;
+        ck2_proc_stat((pid_t)tid, &st, &cpu, &thr);
+        if (cpu < 0) continue;
+        (*nthreads)++;
+        *cpu_total += cpu;
+        if (st == 'R') (*nrun)++;
+        if (cpu > best_cpu) { best_cpu = cpu; best_tid = tid; *heaviest_state = st; }
+    }
+    closedir(d);
+    return best_tid;
+}
+
 #define TAG "CK2Droid-Box64"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO,  TAG, __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, TAG, __VA_ARGS__)
@@ -366,25 +391,49 @@ std::string run_x64_cmd(const std::string& exe_path, const std::string& workdir,
         int left = timeout_ms - elapsed;
         if (elapsed >= next_progress) {   // telemetri tiap 5 dtk: CPU vs X traffic
             next_progress += 5000;
-            char st = '?'; double cpu = -1; int thr = -1;
-            ck2_proc_stat(pid, &st, &cpu, &thr);
+            double cpu_total = 0; int nthr = 0, nrun = 0; char hst = '?';
+            int tid = ck2_thread_summary(pid, &cpu_total, &nthr, &nrun, &hst);
             char xs[160] = {0};
             xs_stats(xs, sizeof(xs));
             char line[400];
-            snprintf(line, sizeof(line), "[t+%ds] ck2 state=%c cpu=%.1fs threads=%d | xs: %s\n",
-                     elapsed / 1000, st, cpu, thr, xs);
+            snprintf(line, sizeof(line), "[t+%ds] ck2 cpu=%.1fs threads=%d run=%d (terberat tid=%d state=%c) | xs: %s\n",
+                     elapsed / 1000, cpu_total, nthr, nrun, tid, hst, xs);
             progress += line;
         }
         if (left <= 0) { timed_out = true; break; }
         struct pollfd p{ pfd[0], POLLIN, 0 };
-        int pr = poll(&p, 1, left);
+        int pr = poll(&p, 1, left > 500 ? 500 : left);
         if (pr == 0) { timed_out = true; break; }
         if (pr < 0) { if (errno == EINTR) continue; break; }
         ssize_t n = read(pfd[0], buf, sizeof(buf));
         if (n <= 0) break;
         if (out.size() < 128 * 1024) out.append(buf, (size_t)n);
     }
-    if (timed_out) kill(pid, SIGKILL);
+    if (timed_out) {
+        // Diagnosa: sinyal SIGSEGV memicu handler box64 → cetak x64pc/fungsi/registers
+        // + "EmulatedBT" (backtrace guest, perlu BOX64_SHOWBT=1) sebelum proses mati.
+        double hc = 0; int hthr = 0, hrun = 0; char hst = '?';
+        int tid = ck2_thread_summary(pid, &hc, &hthr, &hrun, &hst);
+        if (tid > 0) kill((pid_t)tid, SIGSEGV);
+        else kill(pid, SIGSEGV);
+        struct timespec tw0, tw1;
+        clock_gettime(CLOCK_MONOTONIC, &tw0);
+        for (;;) {   // kumpulkan output dump maks 3 dtk
+            struct pollfd p2{ pfd[0], POLLIN, 0 };
+            int pr = poll(&p2, 1, 200);
+            if (pr > 0) {
+                ssize_t n = read(pfd[0], buf, sizeof(buf));
+                if (n <= 0) break;
+                if (out.size() < 128 * 1024) out.append(buf, (size_t)n);
+                clock_gettime(CLOCK_MONOTONIC, &tw0);   // reset: tunggu output berikut
+                continue;
+            }
+            if (pr < 0 && errno == EINTR) continue;
+            clock_gettime(CLOCK_MONOTONIC, &tw1);
+            if ((tw1.tv_sec - tw0.tv_sec) * 1000 + (tw1.tv_nsec - tw0.tv_nsec) / 1000000 > 3000) break;
+        }
+        kill(pid, SIGKILL);
+    }
     int status = 0;
     waitpid(pid, &status, 0);
     close(pfd[0]);
@@ -395,8 +444,9 @@ std::string run_x64_cmd(const std::string& exe_path, const std::string& workdir,
     else if (WIFSIGNALED(status)) res = "signal=" + std::to_string(WTERMSIG(status)) + "\n";
     else res = "status=?\n";
     res += out;
+    if (res.size() > 120 * 1024) res.resize(120 * 1024);
     if (!progress.empty()) res += "\n[progres]\n" + progress;
-    if (res.size() > 128 * 1024) res.resize(128 * 1024);
+    if (res.size() > 132 * 1024) res.resize(132 * 1024);
     return res;
 }
 
@@ -434,7 +484,7 @@ std::string run_ck2_test(const std::string& game_dir, const std::string& lib_dir
         {"BOX64_NOBANNER", "0"},
         {"BOX64_LOG", "1"},   // diagnostik: cetak baris "Error loading needed lib X"
         {"BOX64_SHOWSEGV", "1"},
-        {"BOX64_SHOWBT", "0"},
+        {"BOX64_SHOWBT", "1"},  // dump backtrace guest saat sinyal (diagnosa timeout),
         // PhysFS menolak path yang mengandung symlink (base dir diambil dari /proc/self/exe).
         // Redirect readlink("/proc/self/exe") ke ck2 di folder game asli (tanpa symlink).
         {"CK2_REAL_EXE", game_dir + "/ck2"},

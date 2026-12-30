@@ -462,7 +462,7 @@
  GO(accept, iFipp)
  GO(accept4, iFippi)
 +#ifdef ANDROID
-+GOM(access, iFpi)
++GOM(access, iFEpi)
 +#else
  GOW(access, iFpi)
 +#endif
@@ -503,7 +503,7 @@
  GO(cfsetospeed, iFpu)
  GO(cfsetspeed, iFpu)
 +#ifdef ANDROID
-+GOM(chdir, iFp)
++GOM(chdir, iFEp)
 +#else
  GOW(chdir, iFp)
 +#endif
@@ -871,7 +871,7 @@
  //GO(__merge_grp, 
  GO(mincore, iFpLp)
 +#ifdef ANDROID
-+GOM(mkdir, iFpu)
++GOM(mkdir, iFEpu)
 +#else
  GOW(mkdir, iFpu)
 +#endif
@@ -936,7 +936,7 @@
  GOW(open_tree, iFipu)
  //GO(__open_catalog, 
 +#ifdef ANDROID
-+GOM(opendir, pFp)
++GOM(opendir, pFEp)
 +#else
  GOW(opendir, pFp)
 +#endif
@@ -995,7 +995,7 @@
  GO(removexattr, iFpp)
  GO(remque, vFp)
 +#ifdef ANDROID
-+GOM(rename, iFpp)
++GOM(rename, iFEpp)
 +#else
  GO(rename, iFpp)
 +#endif
@@ -1285,7 +1285,7 @@
  GOW(ungetc, iFiS)
  GO(ungetwc, uFuS)
 +#ifdef ANDROID
-+GOM(unlink, iFp)
++GOM(unlink, iFEp)
 +#else
  GOW(unlink, iFp)
 +#endif

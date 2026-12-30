@@ -2,6 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- X server mini in-process (xserver.c) memakai TCP 127.0.0.1:6000; tanpa izin INTERNET
+         socket(AF_INET)/bind di Android ditolak (EPERM/EACCES) walau hanya loopback. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"

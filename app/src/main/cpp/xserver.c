@@ -24,6 +24,7 @@
 #include <fcntl.h>
 #include <poll.h>
 #include <stddef.h>
+#include <stdarg.h>
 
 #define XS_DEFAULT_W 1280
 #define XS_DEFAULT_H 720
@@ -37,7 +38,22 @@
 #define XS_MAX_COLORMAPS 32
 
 static int xs_log_on = 1;
-#define XLOG(...) do { if (xs_log_on) { fprintf(stderr, "[XS] " __VA_ARGS__); fprintf(stderr, "\n"); } } while (0)
+static int xs_log_fd = -1;
+static void xs_log_printf(const char *fmt, ...)
+{
+    char b[512];
+    int n = snprintf(b, sizeof(b), "[XS] ");
+    va_list ap; va_start(ap, fmt);
+    int m = vsnprintf(b + n, sizeof(b) - (size_t)n - 1, fmt, ap);
+    va_end(ap);
+    if (m < 0) return;
+    n += m;
+    if (n > (int)sizeof(b) - 2) n = (int)sizeof(b) - 2;
+    b[n++] = '\n';
+    fwrite(b, 1, (size_t)n, stderr);
+    if (xs_log_fd >= 0) { ssize_t w = write(xs_log_fd, b, (size_t)n); (void)w; }
+}
+#define XLOG(...) do { if (xs_log_on) xs_log_printf(__VA_ARGS__); } while (0)
 
 /* ─────────────────────────── util buffer ─────────────────────────── */
 typedef struct {
@@ -1415,6 +1431,14 @@ static void *server_thread(void *arg)
 int xs_start(int width, int height)
 {
     if (S.running) return 0;
+    {
+        const char *lp = getenv("XS_LOG");
+        if (lp && *lp) {
+            if (xs_log_fd >= 0) close(xs_log_fd);
+            xs_log_fd = open(lp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+        }
+    }
+    XLOG("xs_start %dx%d (pid=%d)", width, height, (int)getpid());
     memset(&S, 0, sizeof(S));
     S.w = width > 0 ? width : XS_DEFAULT_W;
     S.h = height > 0 ? height : XS_DEFAULT_H;
@@ -1434,6 +1458,7 @@ int xs_start(int width, int height)
     rw->visual = S.visual_id; rw->mapped = 1; rw->client = -1;
 
     S.lfd_tcp = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    if (S.lfd_tcp < 0) XLOG("socket(AF_INET) gagal: %s (errno=%d)", strerror(errno), errno);
     if (S.lfd_tcp >= 0) {
         int one = 1; setsockopt(S.lfd_tcp, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
         struct sockaddr_in a; memset(&a, 0, sizeof(a));
@@ -1459,7 +1484,7 @@ int xs_start(int width, int height)
     }
     S.running = 1;
     pthread_mutex_init(&S.lock, NULL);
-    if (pthread_create(&S.thr, NULL, server_thread, NULL) != 0) { S.running = 0; return -1; }
+    if (pthread_create(&S.thr, NULL, server_thread, NULL) != 0) { XLOG("pthread_create gagal"); S.running = 0; return -1; }
     XLOG("started %dx%d", S.w, S.h);
     return 0;
 }

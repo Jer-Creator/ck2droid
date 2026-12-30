@@ -334,6 +334,8 @@ static const char* EMULATED_LIBS =
 // ─── M3.1: uji ck2 dengan rootfs glibc guest (tanpa X server) ───
 std::string run_ck2_test(const std::string& game_dir, const std::string& lib_dir,
                          const std::string& home_dir, int timeout_sec) {
+    std::string xs_log = home_dir + "/../xs.log";
+    setenv("XS_LOG", xs_log.c_str(), 1);
     if (xs_start(1280, 720) != 0) LOGE("xs_start gagal");
     std::string exe = ensure_executable(game_dir + "/ck2", home_dir);
     if (exe.empty()) {
@@ -364,7 +366,22 @@ std::string run_ck2_test(const std::string& game_dir, const std::string& lib_dir
         {"CK2_REAL_EXE", game_dir + "/ck2"},
     };
     std::vector<std::string> args;
-    return run_x64_cmd(exe, game_dir, args, envs, timeout_sec * 1000);
+    std::string out = run_x64_cmd(exe, game_dir, args, envs, timeout_sec * 1000);
+    {
+        // tempelkan log X server mini (kalau ada) ke hasil tes
+        std::string xs;
+        FILE *f = fopen(xs_log.c_str(), "r");
+        if (f) {
+            char b[1024]; size_t n;
+            while ((n = fread(b, 1, sizeof(b), f)) > 0) {
+                xs.append(b, n);
+                if (xs.size() > 8192) break;
+            }
+            fclose(f);
+        }
+        out += "\n[xserver log]\n" + (xs.empty() ? std::string("(kosong)") : xs);
+    }
+    return out;
 }
 
 } // namespace box64

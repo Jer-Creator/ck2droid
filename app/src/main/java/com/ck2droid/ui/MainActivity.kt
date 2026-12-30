@@ -61,6 +61,17 @@ class MainActivity : AppCompatActivity() {
 
         store = GameStore(applicationContext)
 
+        // Buat folder external app-specific: /sdcard/Android/data/com.ck2droid/files
+        // (Android hanya membuatnya saat getExternalFilesDir() dipanggil). Log tes
+        // juga dicerminkan ke sini supaya kelihatan di file manager.
+        try {
+            val ext = getExternalFilesDir(null)
+            if (ext != null) {
+                File(ext, "logs").mkdirs()
+                File(ext, "screenshots").mkdirs()
+            }
+        } catch (_: Exception) {}
+
         if (!NativeBridge.init(filesDir.absolutePath, cacheDir.absolutePath, applicationInfo.nativeLibraryDir)) {
             toast("Native layer gagal dimuat: ${NativeBridge.lastErrorMessage}")
         }
@@ -466,6 +477,11 @@ class MainActivity : AppCompatActivity() {
         val full = header + body
         val logFile = File(File(filesDir, "logs").apply { mkdirs() }, fileName)
         try { logFile.writeText(full) } catch (_: Exception) {}
+        // Salinan yang bisa dilihat user: /sdcard/Android/data/com.ck2droid/files/logs/<nama>
+        try {
+            val extDir = getExternalFilesDir(null)
+            if (extDir != null) File(File(extDir, "logs").apply { mkdirs() }, fileName).writeText(full)
+        } catch (_: Exception) {}
         val shown = if (body.length > 6000)
             body.take(1000) + "\n… (${body.length - 6000} karakter dilewati — pakai Salin untuk log lengkap) …\n" + body.takeLast(5000)
         else body

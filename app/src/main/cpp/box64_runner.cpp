@@ -49,10 +49,10 @@ static std::string xs_probe() {
     struct timeval tv; tv.tv_sec = 1; tv.tv_usec = 0;
     setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
     unsigned char b[8] = {0};
-    ssize_t n = read(s, b, 8);
+    ssize_t n = read(s, b, 8);   // server menunggu setup request dulu → timeout (-1) itu normal
     close(s);
-    char buf[128];
-    snprintf(buf, sizeof(buf), "[xprobe] connect OK, baca %zd byte, reply[0]=0x%02x", n, n > 0 ? b[0] : 0);
+    char buf[160];
+    snprintf(buf, sizeof(buf), "[xprobe] connect OK (baca=%zd%s)", n, n > 0 ? " byte" : " timeout normal");
     return std::string(buf);
 }
 

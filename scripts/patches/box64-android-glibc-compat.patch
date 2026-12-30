@@ -73,7 +73,7 @@
  }
  EXPORT FILE* my_fopen(x64emu_t* emu, const char* path, const char* mode) __attribute__((alias("my_fopen64")));
  
-@@ -5055,5 +5079,431 @@
+@@ -5055,5 +5079,526 @@
  #define CUSTOM_FINI \
      freeMy();       \
      return;     // do not unload...
@@ -475,30 +475,125 @@
 +}
 +EXPORT int32_t my_connect(x64emu_t* emu, int32_t fd, void* addr, uint32_t len)
 +{
-+    char ip[64] = "?";
-+    int port = 0;
++    unsigned char raw[16] = {0};
 +    if(addr && len >= 8)
-+    {
-+        struct sockaddr_in* sa = (struct sockaddr_in*)addr;
-+        if(sa->sin_family == AF_INET)
-+        {
-+            inet_ntop(AF_INET, &sa->sin_addr, ip, sizeof(ip));
-+            port = ntohs(sa->sin_port);
-+        }
-+    }
++        memcpy(raw, addr, sizeof(raw) < len ? sizeof(raw) : len);
++    fprintf(stderr, "[CK2NET] connect(fd=%d, addr=%p, len=%u, raw=%02x %02x %02x %02x %02x %02x %02x %02x)\n",
++            fd, addr, len, raw[0], raw[1], raw[2], raw[3], raw[4], raw[5], raw[6], raw[7]);
 +    int r = connect(fd, (const struct sockaddr*)addr, len);
 +    if(r < 0)
-+        fprintf(stderr, "[CK2NET] connect(fd=%d, %s:%d) = -1 %s\n", fd, ip, port, strerror(errno));
++        fprintf(stderr, "[CK2NET] connect = -1 %s\n", strerror(errno));
 +    else
-+        fprintf(stderr, "[CK2NET] connect(fd=%d, %s:%d) = 0\n", fd, ip, port);
++        fprintf(stderr, "[CK2NET] connect = 0\n");
 +    return r;
 +}
++// bionic struct addrinfo beda layout dengan glibc x86_64:
++//   glibc : ... ai_addrlen(16), pad, ai_addr(24), ai_canonname(32), ai_next(40)
++//   bionic: ... ai_addrlen(16), pad, ai_canonname(24), ai_addr(32), ai_next(40)
++// Guest (x86_64 glibc) membaca ai_addr di offset 24 → dapat ai_canonname bionic
++// → connect() EFAULT. Jadi hasil getaddrinfo dikonversi ke layout glibc.
++typedef struct ck_ai_s {
++    int32_t ai_flags;
++    int32_t ai_family;
++    int32_t ai_socktype;
++    int32_t ai_protocol;
++    uint32_t ai_addrlen;
++    uint32_t pad;
++    void* ai_addr;
++    void* ai_canonname;
++    struct ck_ai_s* ai_next;
++} ck_ai_t;
++
++#define CK_GAI_MAX 32
++static struct { void* glibc_root; struct addrinfo* bionic_root; } ck_gai_map[CK_GAI_MAX];
++
++static int32_t ck_gai_flags_to_bionic(int32_t f)
++{
++    int32_t b = 0;
++    if(f & 0x1)   b |= 0x1;      // AI_PASSIVE
++    if(f & 0x2)   b |= 0x2;      // AI_CANONNAME
++    if(f & 0x4)   b |= 0x4;      // AI_NUMERICHOST
++    if(f & 0x8)   b |= 0x800;    // glibc AI_V4MAPPED -> bionic AI_V4MAPPED
++    if(f & 0x10)  b |= 0x100;    // AI_ALL
++    if(f & 0x20)  b |= 0x400;    // AI_ADDRCONFIG
++    if(f & 0x400) b |= 0x8;      // glibc AI_NUMERICSERV -> bionic AI_NUMERICSERV
++    return b;
++}
++
 +EXPORT int32_t my_getaddrinfo(x64emu_t* emu, void* node, void* service, void* hints, void* res)
 +{
-+    int r = getaddrinfo((const char*)node, (const char*)service, (const struct addrinfo*)hints, (struct addrinfo**)res);
-+    if(r != 0)
-+        fprintf(stderr, "[CK2NET] getaddrinfo(%s, %s) = %d %s\n", node?(const char*)node:"(null)", service?(const char*)service:"(null)", r, gai_strerror(r));
-+    return r;
++    struct addrinfo bh;
++    memset(&bh, 0, sizeof(bh));
++    if(hints) {
++        int32_t* h = (int32_t*)hints;   // 4 int pertama sama offset di glibc & bionic
++        bh.ai_flags = ck_gai_flags_to_bionic(h[0]);
++        bh.ai_family = h[1];
++        bh.ai_socktype = h[2];
++        bh.ai_protocol = h[3];
++    }
++    struct addrinfo* bres = NULL;
++    int r = getaddrinfo((const char*)node, (const char*)service, hints ? &bh : NULL, &bres);
++    if(r != 0) {
++        fprintf(stderr, "[CK2NET] getaddrinfo(%s, %s, flags=0x%x) = %d %s\n",
++                node?(const char*)node:"(null)", service?(const char*)service:"(null)",
++                hints ? ((int32_t*)hints)[0] : 0, r, gai_strerror(r));
++        return r;
++    }
++    ck_ai_t* head = NULL;
++    ck_ai_t* tail = NULL;
++    for(struct addrinfo* p = bres; p; p = p->ai_next) {
++        ck_ai_t* n = (ck_ai_t*)calloc(1, sizeof(ck_ai_t));
++        if(!n) break;
++        n->ai_flags = p->ai_flags;
++        n->ai_family = p->ai_family;
++        n->ai_socktype = p->ai_socktype;
++        n->ai_protocol = p->ai_protocol;
++        n->ai_addrlen = p->ai_addrlen;
++        if(p->ai_addr && p->ai_addrlen) {
++            n->ai_addr = malloc(p->ai_addrlen);
++            if(n->ai_addr) memcpy(n->ai_addr, p->ai_addr, p->ai_addrlen);
++        }
++        if(p->ai_canonname)
++            n->ai_canonname = strdup(p->ai_canonname);
++        if(!head) head = n; else tail->ai_next = n;
++        tail = n;
++    }
++    int slot = -1;
++    for(int i = 0; i < CK_GAI_MAX; i++)
++        if(!ck_gai_map[i].glibc_root) { slot = i; break; }
++    if(slot >= 0) {
++        ck_gai_map[slot].glibc_root = head;
++        ck_gai_map[slot].bionic_root = bres;
++    }
++    if(res) *(void**)res = head;
++    fprintf(stderr, "[CK2NET] getaddrinfo(%s, %s) = 0 glibc_ai=%p (bionic=%p) fam=%d len=%u addr=%p\n",
++            node?(const char*)node:"(null)", service?(const char*)service:"(null)",
++            (void*)head, (void*)bres, head ? head->ai_family : -1,
++            head ? (unsigned)head->ai_addrlen : 0, head ? head->ai_addr : NULL);
++    return 0;
++}
++
++EXPORT void my_freeaddrinfo(x64emu_t* emu, void* p)
++{
++    if(!p) return;
++    for(int i = 0; i < CK_GAI_MAX; i++) {
++        if(ck_gai_map[i].glibc_root == p) {
++            struct addrinfo* bionic_root = ck_gai_map[i].bionic_root;
++            ck_gai_map[i].glibc_root = NULL;
++            ck_gai_map[i].bionic_root = NULL;
++            ck_ai_t* n = (ck_ai_t*)p;
++            while(n) {
++                ck_ai_t* nx = n->ai_next;
++                if(n->ai_addr) free(n->ai_addr);
++                if(n->ai_canonname) free(n->ai_canonname);
++                free(n);
++                n = nx;
++            }
++            if(bionic_root) freeaddrinfo(bionic_root);
++            return;
++        }
++    }
++    freeaddrinfo((struct addrinfo*)p);
 +}
 +
 +#endif // ANDROID
@@ -701,9 +796,15 @@
  //GO(__fdelt_warn, 
  //GO(fdetach, 
  GO(fdopen, SFip)
-@@ -464,7 +536,11 @@
+@@ -462,9 +534,17 @@
+ GO(fread_unlocked, LFpLLS)
+ GO(__fread_unlocked_chk, LFpLLLp)
  GO(free, vFp)
++#ifdef ANDROID
++GOM(freeaddrinfo, vFEp)
++#else
  GO(freeaddrinfo, vFp)
++#endif
  GOW(freeifaddrs, vFp)
 +#ifdef ANDROID
 +GOM(__freelocale, vFp)
@@ -713,7 +814,7 @@
  GOW(freelocale, vFp)
  GO(fremovexattr, iFip)
  GO(freopen, SFppS)
-@@ -534,7 +610,11 @@
+@@ -534,7 +614,11 @@
  //GO(__gconv_get_modules_db, 
  //GO(__gconv_transliterate, 
  GO(gcvt, pFdip)
@@ -725,7 +826,7 @@
  //GOM(getaddrinfo_a, iFipip)
  GO(getaliasbyname, pFp)
  GO(getaliasbyname_r, iFpppLp)
-@@ -549,13 +629,21 @@
+@@ -549,13 +633,21 @@
  GOWM(getcontext, iFEp)
  GOW(getcpu, iFpp)
  GOW(getc_unlocked, iFS)
@@ -747,7 +848,7 @@
  GO(getdelim, lFppiS)
  GO(getdents64, lFipL)
  GO(getdirentries, lFipLp)
-@@ -588,7 +676,11 @@
+@@ -588,7 +680,11 @@
  GO(gethostbyname_r, iFpppLpp)
  GO(gethostent, pFv)
  GO(gethostent_r, iFppLpp)
@@ -759,7 +860,7 @@
  GOW(gethostname, iFpL)
  #ifdef STATICBUILD
  //GO(__gethostname_chk, iFpLL)  // it's sometimes not defined, like in LA64 plateform, so lets no wrap it for now
-@@ -609,14 +701,18 @@
+@@ -609,14 +705,18 @@
  GOW(getlogin_r, iFpL)
  //GO(__getlogin_r_chk, 
  GO(getmntent, pFS)
@@ -779,7 +880,7 @@
  #endif
  GO(getnameinfo, iFpupupui)
  GO(getnetbyaddr, pFui)
-@@ -637,7 +733,11 @@
+@@ -637,7 +737,11 @@
  GOM(getopt, iFipp)
  GOM(getopt_long, iFipppp)
  GOM(getopt_long_only, iFipppp)
@@ -791,7 +892,7 @@
  GOW(getpagesize, iFv)
  GO(getpass, pFp)
  GOW(getpeername, iFipp)
-@@ -645,7 +745,11 @@
+@@ -645,7 +749,11 @@
  GOW(getpgid, iFi)
  GO(getpgrp, iFv)
  GOW(get_phys_pages, lFv)
@@ -803,7 +904,7 @@
  GO(getpid, iFv)
  //GO(getpmsg, 
  GOW(getppid, iFv)
-@@ -667,7 +771,11 @@
+@@ -667,7 +775,11 @@
  GO(getpwent_r, iFppLp)
  GO(getpwnam, pFp)
  GO(getpwnam_r, iFpppLp)
@@ -815,7 +916,7 @@
  GO(getpwuid_r, iFuppLp)
  GO(getrandom, lFpLu)
  GO(getresgid, iFppp)
-@@ -720,7 +828,11 @@
+@@ -720,7 +832,11 @@
  GO(getspnam, pFp)
  GO(getspnam_r, iFpppLp)
  GO(getsubopt, iFppp)
@@ -827,7 +928,7 @@
  GOW(gettid, iFv)
  GO(__gettimeofday, iFpp)
  GO(gettimeofday, iFpp)
-@@ -733,7 +845,11 @@
+@@ -733,7 +849,11 @@
  GOW(getutid, pFp)
  GOW(getutid_r, iFppp)
  GOW(getutline, pFp)
@@ -839,7 +940,7 @@
  GO(getutmp, vFpp)
  GO(getutmpx, vFpp)
  GO(getutxent, pFv)
-@@ -757,7 +873,11 @@
+@@ -757,7 +877,11 @@
  GOW(globfree64, vFp)
  GOW(glob_pattern_p, iFpi)
  GO(gmtime, pFp)
@@ -851,7 +952,7 @@
  GOW(gmtime_r, pFpp)
  GOW(gnu_dev_major, uFU)
  GOW(gnu_dev_makedev, UFuu)
-@@ -775,12 +895,16 @@
+@@ -775,12 +899,16 @@
  GOW(hdestroy_r, vFp)
  //DATA(h_errlist, 
  //DATAB(__h_errno, 
@@ -869,7 +970,7 @@
  #endif
  //GO(hsearch, "pF?u")
  //GOW(hsearch_r, "iF?up!")
-@@ -838,8 +962,16 @@
+@@ -838,8 +966,16 @@
  GO(initgroups, iFpu)
  GOM(init_module, iFEpLp)
  GO(initstate, pFupL)
@@ -886,7 +987,7 @@
  GO(inotify_add_watch, iFipu)
  GO(inotify_init, iFv)
  GO(inotify_init1, iFO)
-@@ -909,7 +1041,11 @@
+@@ -909,7 +1045,11 @@
  //GO(_IO_ftrylockfile, 
  GO(_IO_funlockfile, vFS)
  //GO(_IO_fwrite, 
@@ -898,7 +999,7 @@
  //GO(_IO_getline, 
  GO(_IO_getline_info, LFSpLiip)
  //GO(_IO_gets, 
-@@ -1081,7 +1217,11 @@
+@@ -1081,7 +1221,11 @@
  GOW(iswcntrl_l, iFup)
  //GO(__iswctype, 
  GOW(iswctype, iFuL)
@@ -910,7 +1011,7 @@
  GOW(iswctype_l, iFuLp)
  GOW(iswdigit, iFu)
  //GO(__iswdigit_l, 
-@@ -1132,7 +1272,7 @@
+@@ -1132,7 +1276,7 @@
  #ifdef STATICBUILD
  //GO(key_gendes, iFp)
  #else
@@ -919,7 +1020,7 @@
  #endif
  //DATAB(__key_gendes_LOCAL, 
  //GO(key_get_conv, "iFp!")
-@@ -1141,7 +1281,7 @@
+@@ -1141,7 +1285,7 @@
  //GO(key_setnet, 
  //GO(key_setsecret, 
  #else
@@ -928,7 +1029,7 @@
  //GO(key_setnet, 
  GO(key_setsecret, iFp)
  #endif
-@@ -1300,7 +1440,11 @@
+@@ -1300,7 +1444,11 @@
  GO(memmem, pFpLpL)
  GO(memmove, pFppL)
  GO(__memmove_chk, pFppLL)
@@ -940,7 +1041,7 @@
  GO(mempcpy, pFppL)
  GO(__mempcpy_chk, pFppLL)
  GO(memrchr, pFpiL)
-@@ -1309,7 +1453,11 @@
+@@ -1309,7 +1457,11 @@
  //GO(__mempcpy_small, 
  //GO(__merge_grp, 
  GO(mincore, iFpLp)
@@ -952,7 +1053,7 @@
  GO(mkdirat, iFipu)
  GO(mkdtemp, pFp)
  GO(mkfifo, iFpu)
-@@ -1375,7 +1523,11 @@
+@@ -1375,7 +1527,11 @@
  //GO(__munmap, 
  GOWM(munmap, iFEpL)
  GO(muntrace, vFv)
@@ -964,7 +1065,7 @@
  GO(__nanosleep, iFpp)
  GOW(nanosleep, iFpp)
  //GO(__nanosleep_nocancel, 
-@@ -1387,7 +1539,11 @@
+@@ -1387,7 +1543,11 @@
  GO(netname2host, iFppi)
  GO(netname2user, iFppppp)
  #endif
@@ -976,7 +1077,7 @@
  GOW(newlocale, pFipp)
  //GO(nfsservctl, 
  GOM(nftw, iFEppii)
-@@ -1396,7 +1552,11 @@
+@@ -1396,7 +1556,11 @@
  GO(nice, iFi)
  //DATAB(_nl_domain_bindings, 
  GO(nl_langinfo, pFi)
@@ -988,7 +1089,7 @@
  GOW(nl_langinfo_l, pFip)
  DATAB(_nl_msg_cat_cntr, 4)
  GO(nrand48, lFp)
-@@ -1447,16 +1607,28 @@
+@@ -1447,16 +1611,28 @@
  GO(__open_2, iFpO)
  //GOW(__open64, 
  GOWM(open64, iFEpON)
@@ -1017,7 +1118,7 @@
  GO(openlog, vFpii)
  GOW(open_memstream, SFpp)
  //GO(__open_nocancel, 
-@@ -1466,7 +1638,11 @@
+@@ -1466,7 +1642,11 @@
  DATA(optind, 4)
  DATA(optopt, 4)
  GO(__overflow, iFSi)
@@ -1029,7 +1130,7 @@
  #ifdef STATICBUILD
  //GO(passwd2des, 
  #else
-@@ -1503,7 +1679,11 @@
+@@ -1503,7 +1683,11 @@
  GO(pmap_set, iFLLii)
  GO(pmap_unset, iFLL)
  #endif
@@ -1041,7 +1142,7 @@
  GO(poll, iFpLi)
  GO(__poll_chk, iFpuiL)
  GO(popen, SFpp)
-@@ -1627,10 +1807,22 @@
+@@ -1627,10 +1811,22 @@
  GO(raise, iFi)
  GO(rand, iFv)
  GOW(random, lFv)
@@ -1064,7 +1165,7 @@
  GO(rcmd, iFpWpppp)
  GO(rcmd_af, iFpWppppW)
  //DATAB(__rcmd_errstr, 
-@@ -1681,7 +1873,11 @@
+@@ -1681,7 +1877,11 @@
  GO(remove, iFp)
  GO(removexattr, iFpp)
  GO(remque, vFp)
@@ -1076,7 +1177,7 @@
  GOW(renameat, iFipip)
  GOW(renameat2, iFipipu)
  //DATAB(_res, 
-@@ -1690,7 +1886,11 @@
+@@ -1690,7 +1890,11 @@
  GOW(re_set_registers, vFppupp)
  GOW(re_set_syntax, LFL)
  //DATAB(_res_hconf, 
@@ -1088,7 +1189,7 @@
  GO(__res_init, iFv)
  GO(__res_nclose, vFp)
  GO(__res_ninit, iFp)
-@@ -1727,8 +1927,8 @@
+@@ -1727,8 +1931,8 @@
  GO(_rpc_dtablesize, iFv)
  //GO(__rpc_thread_createerr, "!Fv")
  //GO(__rpc_thread_svc_fdset, "!Fv")
@@ -1099,7 +1200,7 @@
  #endif
  GO(rpmatch, iFp)
  GO(rresvport, iFp)
-@@ -1753,11 +1953,23 @@
+@@ -1753,11 +1957,23 @@
  GO(__sched_cpufree, vFp)
  GOM(sched_getaffinity, iFEiLp)
  GOM(sched_getcpu, iFEv)
@@ -1123,7 +1224,7 @@
  GOW(sched_get_priority_min, iFi)
  //GO(__sched_getscheduler, iFi)
  GOW(sched_getscheduler, iFi)
-@@ -1769,7 +1981,11 @@
+@@ -1769,7 +1985,11 @@
  GO(__sched_yield, iFv)
  GOW(sched_yield, iFv)
  GO2(__secure_getenv, pFp, getenv)   // not always present
@@ -1135,7 +1236,7 @@
  GO(seed48, pFp)
  GOW(seed48_r, iFpp)
  GO(seekdir, vFpl)
-@@ -1783,7 +1999,11 @@
+@@ -1783,7 +2003,11 @@
  GO(send, lFipLi)
  GO(sendfile, lFiipL)
  GOW(sendfile64, lFiipL)
@@ -1147,7 +1248,7 @@
  GOW(sendmmsg, iFipui)
  GO(sendmsg, lFipi)
  GOW(sendto, lFipLipu)
-@@ -1813,7 +2033,11 @@
+@@ -1813,7 +2037,11 @@
  GO(setlocale, pFip)
  GO(setlogin, iFp)
  GO(setlogmask, iFi)
@@ -1159,7 +1260,7 @@
  GOW(setmntent, SFpp)
  GO(setnetent, vFi)
  GO(setnetgrent, iFp)
-@@ -1880,7 +2104,11 @@
+@@ -1880,7 +2108,11 @@
  GO(sighold, iFi)
  GO(sigignore, iFi)
  GO(siginterrupt, iFii)
@@ -1171,7 +1272,7 @@
  //GO(__sigismember, 
  GO(sigismember, iFpi)
  GOM(siglongjmp, vFEpi)
-@@ -1920,7 +2148,11 @@
+@@ -1920,7 +2152,11 @@
  GOWM(__snprintf_chk, iFEpLiLpV)
  GO(sockatmark, iFi)
  GO(__socket, iFiii)
@@ -1183,7 +1284,7 @@
  GOW(socketpair, iFiiip)
  GO(splice, lFipipLu)
  GOM(sprintf, iFEppV)
-@@ -1952,14 +2184,22 @@
+@@ -1952,14 +2188,22 @@
  DATA(stdout, 8)
  //GOW(step, 
  GOM(stime, iFEp)
@@ -1206,7 +1307,7 @@
  GO(strcasecmp, iFpp)
  //GO(__strcasecmp_l, 
  GO(strcasecmp_l, iFppp)
-@@ -1971,7 +2211,11 @@
+@@ -1971,7 +2215,11 @@
  GO(strchrnul, pFpi)
  GO(strcmp, iFpp)
  GO(strcoll, iFpp)
@@ -1218,7 +1319,7 @@
  GOW(strcoll_l, iFppp)
  GO(strcpy, pFpp)
  GO(__strcpy_chk, pFppL)
-@@ -1980,7 +2224,11 @@
+@@ -1980,7 +2228,11 @@
  //GO(__strcspn_c1, 
  //GO(__strcspn_c2, 
  //GO(__strcspn_c3, 
@@ -1230,7 +1331,7 @@
  GOW(strdup, pFp)
  GO(strerror, pFi)
  GOW(strerrorname_np, pFi)
-@@ -2006,7 +2254,11 @@
+@@ -2006,7 +2258,11 @@
  GOD(strfroml, iFpLpD, strfromd)
  GO(strfry, pFp)
  GO(strftime, LFpLpp)
@@ -1242,7 +1343,7 @@
  GOW(strftime_l, LFpLppp)
  GO(strlen, LFp)
  GO(__strlcpy_chk, LFppLL)
-@@ -2018,7 +2270,11 @@
+@@ -2018,7 +2274,11 @@
  GO(strncmp, iFppL)
  GO(strncpy, pFppL)
  GO(__strncpy_chk, pFppLL)
@@ -1254,7 +1355,7 @@
  GO(strndup, pFpL)
  GO(strnlen, LFpL)
  GO(strpbrk, pFpp)
-@@ -2040,7 +2296,11 @@
+@@ -2040,7 +2300,11 @@
  GO(strstr, pFpp)
  GO(strtod, dFpp)
  GO(__strtod_internal, dFppi)
@@ -1266,7 +1367,7 @@
  GOW(strtod_l, dFppp)
  //GO(__strtod_nan, 
  GO(strtof, fFpp)
-@@ -2057,7 +2317,11 @@
+@@ -2057,7 +2321,11 @@
  GOWD(strtof64x, DFpp, strtof32x)
  GOWD(strtof64x_l, DFppp, strtof32x_l)
  GO(__strtof_internal, fFppi)
@@ -1278,7 +1379,7 @@
  GOW(strtof_l, fFppp)
  //GO(__strtof_nan, 
  GO(strtoimax, IFppi)
-@@ -2069,7 +2333,11 @@
+@@ -2069,7 +2337,11 @@
  GO2(__isoc23_wcstoul, LFppi, wcstoul)
  GO2(__isoc23_wcstoull, UFppi, wcstoull)
  GO(strtok, pFpp)
@@ -1290,7 +1391,7 @@
  GOW(strtok_r, pFppp)
  //GO(__strtok_r_1c, 
  GO(strtol, lFppi)
-@@ -2091,7 +2359,11 @@
+@@ -2091,7 +2363,11 @@
  //GO(__strtoul_l, 
  GO(strtoul_l, LFppip)
  GOW(strtoull, UFppi)
@@ -1302,7 +1403,7 @@
  GOW(__strtoull_l, UFppip)
  GOW(strtoull_l, UFppip)
  GO(strtoumax, UFppi)
-@@ -2100,7 +2372,11 @@
+@@ -2100,7 +2376,11 @@
  //GO(__strverscmp, 
  GOW(strverscmp, iFpp)
  GO(strxfrm, LFppL)
@@ -1314,7 +1415,7 @@
  GO(strxfrm_l, LFppLp)
  //GO(stty, 
  #ifdef STATICBUILD
-@@ -2146,7 +2422,7 @@
+@@ -2146,7 +2426,7 @@
  //DATAB(svc_fdset, 128)
  GO(svc_getreq, vFi)
  GO(svc_getreq_common, vFi)
@@ -1323,7 +1424,7 @@
  GO(svc_getreqset, vFp)
  //DATAB(svc_max_pollfd, 4)
  //DATAB(svc_pollfd, 8)
-@@ -2217,7 +2493,11 @@
+@@ -2217,7 +2497,11 @@
  GO(tee, lFiiLu)
  GO(telldir, lFp)
  GO(tempnam, pFpp)
@@ -1335,7 +1436,7 @@
  //GO(__tfind, 
  GOWM(tfind, pFEppp)
  GOW(tgkill, iFiii)
-@@ -2273,10 +2553,18 @@
+@@ -2273,10 +2557,18 @@
  //GO(__towctrans_l, 
  GOW(towctrans_l, uFupp)
  GOW(towlower, uFu)
@@ -1354,7 +1455,7 @@
  GOW(towupper_l, uFup)
  //GO(tr_break, 
  GO(truncate, iFpl)
-@@ -2294,7 +2582,11 @@
+@@ -2294,7 +2586,11 @@
  DATAV(tzname, 16)
  GOW(tzset, vFv)
  GO(ualarm, uFuu)
@@ -1366,7 +1467,7 @@
  GOW(ulckpwdf, iFv)
  #ifdef STATICBUILD
  //GOW(ulimit, lFiV)
-@@ -2308,15 +2600,27 @@
+@@ -2308,15 +2604,27 @@
  GO(__underflow, iFp)
  GOW(ungetc, iFiS)
  GO(ungetwc, uFuS)
@@ -1394,7 +1495,7 @@
  GOW(uselocale, pFp)
  #ifdef STATICBUILD
  //GO(user2netname, 
-@@ -2337,7 +2641,11 @@
+@@ -2337,7 +2645,11 @@
  GOM(__vdprintf_chk, iFEiipA)
  GOM(verr, vFEipA)
  GOM(verrx, vFEipA)
@@ -1406,7 +1507,7 @@
  GOW(versionsort64, iFpp)
  //GO(__vfork, 
  GOWM(vfork, iFEv)
-@@ -2396,14 +2704,22 @@
+@@ -2396,14 +2708,22 @@
  GO(wcschrnul, pFpi)
  GO(wcscmp, iFpp)
  GOW(wcscoll, iFpp)
@@ -1429,7 +1530,7 @@
  GO(wcsftime_l, LFpLppp)
  GO(wcslen, LFp)
  GO(wcsncasecmp, iFppL)
-@@ -2482,7 +2798,11 @@
+@@ -2482,7 +2802,11 @@
  GOW(wcswcs, pFpp)
  GO(wcswidth, iFpL)
  GO(wcsxfrm, LFppL)
@@ -1441,7 +1542,7 @@
  GO(wcsxfrm_l, LFppLp)
  GO(wctob, iFu)
  GO(wctomb, iFpi)
-@@ -2492,7 +2812,11 @@
+@@ -2492,7 +2816,11 @@
  GOW(wctrans_l, pFpp)
  GOW(wctype, LFp)
  GOW(wctype_l, LFpp)
@@ -1453,7 +1554,7 @@
  GO(wcwidth, iFi)
  GO(wmemchr, pFpiL)
  GO(wmemcmp, iFppL)
-@@ -2605,7 +2929,7 @@
+@@ -2605,7 +2933,7 @@
  //GOM(xdr_double, iFpp)
  //GOM(xdr_enum, iFpp)
  //GOM(xdr_float, iFpp)
@@ -1462,7 +1563,7 @@
  //GOM(xdr_getcredres, iFpp)
  //GOM(xdr_hyper, iFpp)
  //GOM(xdr_int, iFpp)
-@@ -2640,7 +2964,7 @@
+@@ -2640,7 +2968,7 @@
  //GOM(xdr_short, iFpp)
  //GOM(xdr_sizeof, LFpp)
  //GOM(xdrstdio_create, vFpSu)
@@ -1471,7 +1572,7 @@
  //GOM(xdr_u_char, iFpp)
  //GOM(xdr_u_hyper, iFpp)
  //GOM(xdr_u_int, iFpp)
-@@ -2655,7 +2979,7 @@
+@@ -2655,7 +2983,7 @@
  //GOM(xdr_u_quad_t, iFpp)
  //GOM(xdr_u_short, iFpp)
  //GOM(xdr_vector, iFppuup)
@@ -1480,7 +1581,7 @@
  //GOM(xdr_wrapstring, iFpp)
  #endif
  //GO(xencrypt, 
-@@ -2666,9 +2990,17 @@
+@@ -2666,9 +2994,17 @@
  GOM(__xmknod, iFEipup)
  GOM(__xmknodat, iFEiipup)
  #endif
